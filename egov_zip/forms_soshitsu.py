@@ -1104,7 +1104,12 @@ def build_soshitsu_f01_xml(
 
     xml = _numbers(xml, emp, cfg)
     xml = _fill(xml, "個人番号", _g(emp, "my_number"))
-    xml = _fill(xml, "被保険者氏名", _g(emp, "name"))
+    # F01 の被保険者氏名は公式仕様で全角カタカナ＋全角数字＋一部記号のみ
+    # （様式の check.xml で確認済み。漢字・ひらがな不可）。フリガナ欄が
+    # 別に無い様式のため、氏名欄にはカナ氏名（name_kana）を入れる。
+    # 実アプリ往復テスト（2026-11-28）で漢字氏名が
+    # 「被保険者氏名指定可能な文字以外が指定されています。」になることを確認。
+    xml = _fill(xml, "被保険者氏名", _g(emp, "name_kana") or _g(emp, "name"))
     xml = _fill(xml, "性別", _g(emp, "sex"))
     xml = _fill_date(xml, "生年月日", _g(emp, "birth_date") or None)
     xml = _fill_date(xml, "資格取得年月日", _g(emp, "hire_date") or None)

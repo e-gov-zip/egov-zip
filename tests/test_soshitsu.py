@@ -99,7 +99,8 @@ def _read_form(zf: zipfile.ZipFile, folder: str, data_filename: str) -> str:
 class SoshitsuBuilderTest(unittest.TestCase):
     def test_f01_dummy_values_land(self):
         xml = build_soshitsu_f01_xml(DUMMY_EMPLOYEE, DUMMY_CFG)
-        self.assertIn("<被保険者氏名>山田　花子</被保険者氏名>", xml)
+        # F01 の被保険者氏名はカタカナのみの公式仕様 → name_kana が入る
+        self.assertIn("<被保険者氏名>ヤマダ　ハナコ</被保険者氏名>", xml)
         self.assertIn("<被保険者番号4桁>1234</被保険者番号4桁>", xml)
         self.assertIn("<事業所番号4桁>0000</事業所番号4桁>", xml)
         self.assertIn("<喪失原因>5</喪失原因>", xml)
@@ -153,7 +154,7 @@ class SoshitsuGenerateTest(unittest.TestCase):
             with zipfile.ZipFile(out) as zf:
                 f01 = _read_form(zf, f01_part.folder, f01_part.data_filename)
                 f02 = _read_form(zf, f02_part.folder, f02_part.data_filename)
-            self.assertIn("山田　花子", f01)
+            self.assertIn("ヤマダ　ハナコ", f01)
             self.assertIn("山田　花子", f02)
             self.assertEqual(f02.count("<賃金支払状況等2>"), 12)
 
