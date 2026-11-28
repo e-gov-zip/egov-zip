@@ -69,6 +69,21 @@ HEADER_MAP = {
     "賃金額A_等1": "wage_amount_a_1",
     "賃金額B_等1": "wage_amount_b_1",
     "賃金額計_等1": "wage_amount_total_1",
+    # 健康保険・厚生年金保険（単記用）向け
+    "喪失年月日": "loss_date",
+    "退職年月日": "retirement_date",
+    "死亡年月日": "death_date",
+    "被保険者整理番号": "insured_sort_number",
+    "基礎年金番号": "basic_pension_number",
+    "種別": "kenpo_type",
+    "健保取得区分": "kenpo_acquisition_type",
+    "報酬月額_通貨": "remuneration_currency",
+    "報酬月額通貨": "remuneration_currency",
+    "報酬月額_現物": "remuneration_in_kind",
+    "報酬月額現物": "remuneration_in_kind",
+    "報酬月額合計額": "remuneration_total",
+    "報酬月額合計": "remuneration_total",
+    "報酬月額": "remuneration_monthly",
 }
 
 
