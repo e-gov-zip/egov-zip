@@ -1,6 +1,10 @@
-"""雇用保険被保険者資格喪失届（離職票交付あり）の様式データXML生成。
+"""雇用保険被保険者資格喪失届の様式データXML生成。
 
-F01=資格喪失届（495008680035800350）/ F02=離職証明書（495008680035800351）。
+離職票交付あり: F01=資格喪失届（495008680035800350）/ F02=離職証明書
+（495008680035800351）。
+離職票交付なし（単票）: 様式は F01 と同一構造で、独立した様式
+（495008680034800340）として単一フォルダ構成になる。ビルダーは
+F01 と共通のフィル処理を使い、離職票交付希望を "2" に固定する。
 公式アプリ v3.1.0 が書き出した空の様式XML（構造デフォルトのみで
 個人情報を含まないことを転記前に確認済み）の構造を雛形として保持し、
 従業員データと会社設定で各項目を埋める。
@@ -144,6 +148,21 @@ SOSHITSU_F01_BLANK_XML = (
     '\t<Xmit>0</Xmit>\n'
     '</A-250046-003_1>\n'
     '</DataRoot>\n'
+)
+
+# 離職票交付なし（単票）の空様式（495008680034800340）。
+# 公式アプリ v3.1.0 の実書き出し（2026-11-29 収集）とバイト単位で照合済み:
+# F01 の空様式と異なるのは様式ID・STYLESHEET・ルート要素名
+# （G00006-A-250046-001_1）・離職票交付希望のデフォルト "2" のみで、
+# それ以外は完全一致する。転記ミスを避けるため F01 から機械的に導出する。
+SOSHITSU_NASHI_BLANK_XML = (
+    SOSHITSU_F01_BLANK_XML.replace(
+        "495008680035800350", "495008680034800340"
+    )
+    .replace("A-250046-003_1", "G00006-A-250046-001_1")
+    .replace(
+        "<離職票交付希望>1</離職票交付希望>", "<離職票交付希望>2</離職票交付希望>"
+    )
 )
 
 SOSHITSU_F02_BLANK_XML = (
@@ -1103,13 +1122,19 @@ def _phone(block: str, cfg: dict) -> str:
     )
 
 
-def build_soshitsu_f01_xml(
-    emp: dict, cfg: dict, filing_date: datetime.date | None = None
+def _build_soshitsu_form(
+    xml: str,
+    emp: dict,
+    cfg: dict,
+    filing_date: datetime.date,
+    ticket: str | None,
 ) -> str:
-    """資格喪失届（F01, 495008680035800350）の様式データXMLを生成する。"""
-    if filing_date is None:
-        filing_date = datetime.date.today()
-    xml = SOSHITSU_F01_BLANK_XML
+    """喪失届様式（F01／離職票交付なし単票で共通）のフィル処理。
+
+    ticket が None のときは従業員データの separation_ticket を使い
+    （空なら様式のデフォルトを保持）、指定時はその値で
+    離職票交付希望を固定する。
+    """
 
     xml = _numbers(xml, emp, cfg)
     xml = _fill(xml, "個人番号", normalize_digits(_g(emp, "my_number")))
@@ -1126,8 +1151,14 @@ def build_soshitsu_f01_xml(
     # アプリ側が離職日の翌日として扱う前提の様式構造）。
     xml = _fill_date(xml, "離職年月日", _g(emp, "loss_date") or None)
     xml = _fill(xml, "喪失原因", _g(emp, "loss_cause"))
-    # 離職票交付希望は空様式のデフォルトが "1"（交付あり）。指定があれば上書き。
-    xml = _fill(xml, "離職票交付希望", _g(emp, "separation_ticket"))
+    # 離職票交付希望は空様式のデフォルトが F01="1"（交付あり）/
+    # 交付なし様式="2"。ticket 指定時は固定し、未指定時は従業員データの
+    # 指定があれば上書きする。
+    xml = _fill(
+        xml,
+        "離職票交付希望",
+        ticket if ticket is not None else _g(emp, "separation_ticket"),
+    )
     xml = _section(
         xml,
         "所定労働時間",
@@ -1151,6 +1182,32 @@ def build_soshitsu_f01_xml(
 
     xml = _section(xml, "事業主", fix_employer)
     return xml
+
+
+def build_soshitsu_f01_xml(
+    emp: dict, cfg: dict, filing_date: datetime.date | None = None
+) -> str:
+    """資格喪失届（F01, 495008680035800350）の様式データXMLを生成する。"""
+    if filing_date is None:
+        filing_date = datetime.date.today()
+    return _build_soshitsu_form(
+        SOSHITSU_F01_BLANK_XML, emp, cfg, filing_date, None
+    )
+
+
+def build_soshitsu_nashi_xml(
+    emp: dict, cfg: dict, filing_date: datetime.date | None = None
+) -> str:
+    """資格喪失届（離職票交付なし単票, 495008680034800340）の様式XMLを生成する。
+
+    様式は F01 と同一構造。離職票交付希望は手続きの性質上 "2"（交付なし）
+    に固定し、従業員データの separation_ticket は見ない。
+    """
+    if filing_date is None:
+        filing_date = datetime.date.today()
+    return _build_soshitsu_form(
+        SOSHITSU_NASHI_BLANK_XML, emp, cfg, filing_date, "2"
+    )
 
 
 def build_soshitsu_f02_xml(

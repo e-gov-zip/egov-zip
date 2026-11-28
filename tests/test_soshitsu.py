@@ -16,8 +16,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from egov_zip.employees import normalize_employee  # noqa: E402
 from egov_zip.forms_soshitsu import (  # noqa: E402
+    SOSHITSU_NASHI_BLANK_XML,
     build_soshitsu_f01_xml,
     build_soshitsu_f02_xml,
+    build_soshitsu_nashi_xml,
 )
 from egov_zip.generate import generate_zip  # noqa: E402
 from egov_zip.procedures import PROCEDURES  # noqa: E402
@@ -176,6 +178,68 @@ class SoshitsuGenerateTest(unittest.TestCase):
             self.assertIn("ヤマダ　ハナコ", f01)
             self.assertIn("山田　花子", f02)
             self.assertEqual(f02.count("<賃金支払状況等2>"), 12)
+
+
+def make_fake_template_store_for(root: str, key: str) -> str:
+    store = os.path.join(root, "templates")
+    proc = PROCEDURES[key]
+    for part in proc.parts:
+        folder_dir = os.path.join(store, proc.key, part.folder)
+        os.makedirs(folder_dir)
+        for fname in part.government_files():
+            with open(os.path.join(folder_dir, fname), "wb") as f:
+                f.write(b"<!-- fake government file for tests -->\n")
+    return store
+
+
+class SoshitsuNashiBuilderTest(unittest.TestCase):
+    def test_blank_is_nashi_form(self):
+        # 実書き出し（2026-11-29）と照合済みの様式ID・ルート要素・デフォルト
+        self.assertIn("<様式ID>495008680034800340</様式ID>", SOSHITSU_NASHI_BLANK_XML)
+        self.assertIn("<G00006-A-250046-001_1>", SOSHITSU_NASHI_BLANK_XML)
+        self.assertIn("<離職票交付希望>2</離職票交付希望>", SOSHITSU_NASHI_BLANK_XML)
+
+    def test_nashi_dummy_values_land(self):
+        xml = build_soshitsu_nashi_xml(DUMMY_EMPLOYEE, DUMMY_CFG)
+        self.assertIn("<被保険者氏名>ヤマダ　ハナコ</被保険者氏名>", xml)
+        self.assertIn("<被保険者番号4桁>1234</被保険者番号4桁>", xml)
+        self.assertIn("<喪失原因>5</喪失原因>", xml)
+        self.assertIn("<事業所名略称>サンプル事業所</事業所名略称>", xml)
+        self.assertIn("<あて先>○○公共職業安定所長</あて先>", xml)
+
+    def test_nashi_ticket_forced_to_no(self):
+        # DUMMY_EMPLOYEE の separation_ticket は "1"（交付あり）だが、
+        # 交付なし手続きでは "2" に固定される
+        xml = build_soshitsu_nashi_xml(DUMMY_EMPLOYEE, DUMMY_CFG)
+        self.assertIn("<離職票交付希望>2</離職票交付希望>", xml)
+        self.assertNotIn("<離職票交付希望>1</離職票交付希望>", xml)
+
+
+class SoshitsuNashiGenerateTest(unittest.TestCase):
+    def test_zip_validates(self):
+        with tempfile.TemporaryDirectory() as td:
+            store = make_fake_template_store_for(td, "soshitsu_nashi")
+            out = os.path.join(td, "out.zip")
+            generate_zip(
+                "soshitsu_nashi",
+                DUMMY_EMPLOYEE,
+                DUMMY_CFG,
+                out,
+                templates_dir=store,
+                random_id="TestRootId_00000004",
+            )
+            rep = validate_zip(out)
+            self.assertTrue(rep.ok, str(rep))
+            self.assertEqual(rep.procedure.key, "soshitsu_nashi")
+            proc = PROCEDURES["soshitsu_nashi"]
+            part = proc.parts[0]
+            with zipfile.ZipFile(out) as zf:
+                names = zf.namelist()
+                form = _read_form(zf, part.folder, part.data_filename)
+            # 単一フォルダ構成（F02/T01 フォルダは無い）
+            self.assertFalse(any("F02" in n or "T01" in n for n in names))
+            self.assertIn("<離職票交付希望>2</離職票交付希望>", form)
+            self.assertIn("ヤマダ　ハナコ", form)
 
 
 class SoshitsuEmployeeKeysTest(unittest.TestCase):

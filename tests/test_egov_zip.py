@@ -172,15 +172,28 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("ヤマダ　ハナコ", form)
 
     def test_unimplemented_procedure_raises(self):
-        # 未実装手続き（サンプル未収集の soshitsu_nashi）で確認する
-        with self.assertRaises(NotImplementedError):
-            generate_zip(
-                "soshitsu_nashi",
-                DUMMY_EMPLOYEE,
-                DUMMY_CFG,
-                self.out,
-                templates_dir=self.store,
-            )
+        # 未実装手続きでは NotImplementedError になる。
+        # 登録済み手続きは全て実装済みになったため、未実装エントリを
+        # 合成して確認する。
+        from unittest import mock
+
+        from egov_zip.procedures import Procedure
+
+        fake = Procedure(
+            key="dummy_unimplemented",
+            name="未実装ダミー",
+            parts=(),
+            implemented=False,
+        )
+        with mock.patch.dict(PROCEDURES, {"dummy_unimplemented": fake}):
+            with self.assertRaises(NotImplementedError):
+                generate_zip(
+                    "dummy_unimplemented",
+                    DUMMY_EMPLOYEE,
+                    DUMMY_CFG,
+                    self.out,
+                    templates_dir=self.store,
+                )
 
 
 class KouseiFormatTest(unittest.TestCase):

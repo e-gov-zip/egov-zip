@@ -435,16 +435,28 @@ PROCEDURES: dict[str, Procedure] = {
         notes="CSV添付方式。算定基礎届と共通テンプレート。",
     ),
     # ------------------------------------------------------------------
-    # 以下はID未確認のため推測で埋めない。公式アプリで対象手続きを
-    # 書き出し、setup_templates.py で取り込んだうえでIDを確定させる。
+    # 雇用保険被保険者資格喪失届（離職票交付なし）（単票）
+    # 実ZIP (2026-11-29 収集) で単一フォルダ構成を確認済み。
     # ------------------------------------------------------------------
     "soshitsu_nashi": Procedure(
         key="soshitsu_nashi",
         name="雇用保険被保険者資格喪失届（離職票交付なし）",
-        parts=(),
-        implemented=False,
-        ids_verified=False,
-        notes="フォルダID・様式IDが未確認。実ZIPを取り込んで確定させること。",
+        display_name="雇用保険被保険者資格喪失届（離職票交付なし）（令和４年６月以降手続き）／電子申請",
+        parts=(
+            FormPart(
+                folder="4950008680034000",
+                role="main",
+                form_name="雇用保険被保険者資格喪失届",
+                data_id="495008680034800340",
+                common_id=COMMON_001,
+                builder="forms_soshitsu.build_soshitsu_nashi_xml",
+            ),
+        ),
+        implemented=True,
+        ids_verified=True,
+        notes="単一様式・フォルダ構成（実ZIP 2026-11-29 収集で確認）。"
+        "様式は離職票交付ありの F01 と同一構造で、様式ID・ルート要素・"
+        "離職票交付希望のデフォルト（2）が異なる。F02/T01 フォルダは無い。",
     ),
 }
 
