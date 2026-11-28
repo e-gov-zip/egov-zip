@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from egov_zip.procedures import PROCEDURES, find_procedure_by_folder  # noqa: E402
 
-GOV_SUFFIXES = (".xsl",)
+GOV_SUFFIXES = (".xsl", ".xsd")
 GOV_NAME_PATTERNS = ("check.xml", "tagmapping.xml")
 
 

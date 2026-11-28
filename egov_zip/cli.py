@@ -8,7 +8,12 @@ import os
 import sys
 
 from .config import load_config
-from .generate import TemplateStoreError, default_output_name, generate_zip
+from .generate import (
+    TemplateStoreError,
+    default_output_name,
+    default_output_name_multi,
+    generate_zip,
+)
 from .privacy import load_with_vault, merge_files, split_file
 from .procedures import PROCEDURES
 from .validate import validate_zip
@@ -36,6 +41,27 @@ def _cmd_generate(args) -> int:
         datetime.date.fromisoformat(args.filing_date) if args.filing_date else None
     )
     proc = PROCEDURES[args.procedure]
+    if proc.multi_person:
+        # 連記式・CSV方式: 全員分を1つのZIPにまとめる
+        if args.out and args.out.endswith(".zip"):
+            out_path = args.out
+        else:
+            out_dir = args.out or "output"
+            out_path = os.path.join(out_dir, default_output_name_multi(proc, filing))
+        try:
+            out = generate_zip(
+                args.procedure,
+                employees,
+                cfg,
+                out_path,
+                templates_dir=args.templates,
+                filing_date=filing,
+            )
+        except (NotImplementedError, TemplateStoreError) as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        print(f"生成しました: {out}")
+        return 0
     outputs = []
     for emp in employees:
         if args.out and len(employees) == 1 and args.out.endswith(".zip"):

@@ -122,7 +122,13 @@ def validate_zip(path: str) -> Report:
     except Exception as e:  # noqa: BLE001
         rep.errors.append(f"kousei.xml がXMLとして読めません: {e}")
         return rep
-    for tag in ("構成情報", "管理情報", "手続ID", "申請書属性情報", "提出先情報"):
+    kousei_holder = proc.kousei_part
+    required_tags = ["構成情報", "管理情報", "手続ID", "提出先情報"]
+    if kousei_holder.data_id:
+        # 単一様式: 本体 kousei.xml が申請書属性情報を持つ。
+        # 複数様式: 本体には無く、各様式フォルダの kousei<ts>.xml が持つ。
+        required_tags.append("申請書属性情報")
+    for tag in required_tags:
         if kroot.find(f".//{tag}") is None:
             rep.errors.append(f"kousei.xml に必須タグがありません: {tag}")
     main = proc.main_part
@@ -136,22 +142,46 @@ def validate_zip(path: str) -> Report:
         rep.errors.append(
             f"kousei.xml の申請書様式ID ({form_id}) が様式 ({main.data_id}) と一致しません"
         )
+
+    # --- 複数様式: フォルダごとの kousei<タイムスタンプ>.xml ---
+    for part in proc.parts:
+        if part.folder == kousei_holder.folder:
+            continue
+        prefix = f"{root}/{part.folder}/kousei"
+        part_kousei = [n for n in names if n.startswith(prefix) and n.endswith(".xml")]
+        if not part_kousei:
+            rep.errors.append(
+                f"フォルダごとの kousei<タイムスタンプ>.xml がありません: {part.folder}/"
+            )
+            continue
+        if part.data_id:
+            try:
+                proot = _parse_xml(zf.read(part_kousei[0]))
+                pfid = _find_text(proot, "申請書様式ID")
+                if pfid and pfid != part.data_id:
+                    rep.errors.append(
+                        f"{part.folder} の kousei の申請書様式ID ({pfid}) が様式 ({part.data_id}) と一致しません"
+                    )
+            except Exception as e:  # noqa: BLE001
+                rep.errors.append(f"{part.folder} の kousei がXMLとして読めません: {e}")
     office_id = _find_text(kroot, "提出先識別子")
     if not office_id or office_id == "DUMMYCODE":
         rep.warnings.append(
             "提出先識別子が未設定（DUMMYCODE/空）です。設定ファイルで管轄の提出先を指定してください"
         )
 
-    # --- 様式データXML ---
-    if main.data_filename:
-        data_name = f"{root}/{main.folder}/{main.data_filename}"
+    # --- 様式データXML（data_id を持つ全パート） ---
+    for part in proc.parts:
+        if not part.data_filename:
+            continue
+        data_name = f"{root}/{part.folder}/{part.data_filename}"
         if data_name in name_set:
             try:
                 droot = _parse_xml(zf.read(data_name))
                 did = _find_text(droot, "様式ID")
-                if did and main.data_id and did != main.data_id:
+                if did and part.data_id and did != part.data_id:
                     rep.errors.append(
-                        f"様式データXMLの様式ID ({did}) が想定 ({main.data_id}) と一致しません"
+                        f"様式データXMLの様式ID ({did}) が想定 ({part.data_id}) と一致しません: {part.folder}"
                     )
                 body = zf.read(data_name).decode("utf-8")
                 if "xml-stylesheet" in body:

@@ -88,17 +88,20 @@ def _section(cfg: dict, name: str) -> dict:
     return v if isinstance(v, dict) else {}
 
 
-def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
-    """単一様式手続きの kousei.xml を設定から組み立てる。
+def _is_multi_part(procedure: Procedure) -> bool:
+    return any(p.role == "kousei" for p in procedure.parts)
 
-    複数様式（喪失届・離職票交付あり等）は申請書属性情報の持ち方が
-    異なるため未対応で、呼び出し側で implemented を確認すること。
+
+def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
+    """kousei.xml（本体）を設定から組み立てる。
+
+    単一様式: 申請書属性情報を含む従来形式。
+    複数様式: 構成部フォルダに置く本体で、申請書属性情報を持たず
+    （各様式フォルダの kousei<タイムスタンプ>.xml が様式ごとに持つ）、
+    先頭に stylesheet 処理命令が付く（公式アプリの書き出し形式）。
     """
-    if len(procedure.parts) != 1:
-        raise NotImplementedError(
-            f"手続き {procedure.key} の kousei.xml 生成は未実装です"
-            "（複数様式の構成情報は未対応）"
-        )
+    if _is_multi_part(procedure):
+        return _build_main_kousei_multi(procedure, cfg)
     part = procedure.parts[0]
     applicant = _section(cfg, "applicant")
     contact = _section(cfg, "contact") or applicant
@@ -118,7 +121,7 @@ def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
     lines.append(_el("受付行政機関ID", RECEIVING_AGENCY_ID, 4))
     lines.append(_el("手続ID", part.folder, 4))
     lines.append("\t\t\t</手続番号>")
-    lines.append(_el("手続名称", procedure.name, 3))
+    lines.append(_el("手続名称", procedure.procedure_name_for_kousei, 3))
     lines.append(_el("初回受付番号", "", 3))
     lines.append(_el("申請種別", "新規申請", 3))
     lines.append("\t\t\t<申請者連絡先情報>")
@@ -171,3 +174,136 @@ def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
     lines.append("</DataRoot>")
     _ = company  # company 節は様式XML側で使用。kousei では applicant を使用
     return "\n".join(lines) + "\n"
+
+
+def _empty_fee_and_inquiry(lines: list[str]) -> None:
+    """手数料情報・通信欄・府省照会情報の空スケルトン（本体と共通）。"""
+    lines.append("\t\t<手数料情報>")
+    for i in range(1, 7):
+        lines.append(f"\t\t\t<手数料{i}>")
+        for t in ("手数料識別子", "略科目コード", "略科目名", "振込金額"):
+            lines.append(_el(t, "", 4))
+        lines.append(f"\t\t\t</手数料{i}>")
+    lines.append("\t\t</手数料情報>")
+    lines.append(_el("通信欄", "", 2))
+    lines.append("\t\t<府省照会情報>")
+    for i in range(1, 11):
+        lines.append(f"\t\t\t<府省照会{i}>")
+        lines.append(_el("府省照会情報ラベル", "", 4))
+        lines.append(_el("府省照会情報", "", 4))
+        lines.append(f"\t\t\t</府省照会{i}>")
+    lines.append("\t\t</府省照会情報>")
+
+
+def _build_main_kousei_multi(procedure: Procedure, cfg: dict) -> str:
+    """複数様式手続きの本体 kousei.xml（構成部フォルダ用）。
+
+    公式アプリの書き出し形式: stylesheet 処理命令あり、申請書属性情報なし、
+    申請者連絡先情報は設定から埋める。提出先情報も設定から埋める。
+    """
+    kousei_part = procedure.kousei_part
+    applicant = _section(cfg, "applicant")
+    contact = _section(cfg, "contact") or applicant
+
+    lines: list[str] = []
+    lines.append('<?xml version="1.0" encoding="UTF-8"?>')
+    lines.append(
+        f'<?xml-stylesheet href="{KOUSEI_STYLESHEET}" type="text/xsl"?>'
+    )
+    lines.append("<DataRoot>")
+    lines.append(_el("様式ID", KOUSEI_FORM_ID, 1))
+    lines.append(_el("様式バージョン", KOUSEI_FORM_VERSION, 1))
+    lines.append(_el("STYLESHEET", KOUSEI_STYLESHEET, 1))
+    lines.append("\t<構成情報>")
+    lines.append("\t\t<管理情報>")
+    lines.append("\t\t\t<手続番号>")
+    lines.append(_el("受付行政機関ID", RECEIVING_AGENCY_ID, 4))
+    lines.append(_el("手続ID", kousei_part.folder, 4))
+    lines.append("\t\t\t</手続番号>")
+    lines.append(_el("手続名称", procedure.procedure_name_for_kousei, 3))
+    lines.append(_el("初回受付番号", "", 3))
+    lines.append(_el("申請種別", "新規申請", 3))
+    lines.append("\t\t\t<申請者連絡先情報>")
+    lines += _person_block("申請者情報", applicant, 4)
+    lines += _person_block("連絡先情報", contact, 4)
+    lines.append("\t\t\t\t<委任登録票添付情報>")
+    lines.append(_el("発行番号", "", 5))
+    lines.append(_el("委任登録票名称", "", 5))
+    lines.append(_el("委任登録票ファイル名称", "", 5))
+    lines.append("\t\t\t\t</委任登録票添付情報>")
+    lines.append("\t\t\t</申請者連絡先情報>")
+    lines.append("\t\t</管理情報>")
+    _empty_fee_and_inquiry(lines)
+    lines.append("\t\t<提出先情報>")
+    lines.append(_el("提出先識別子", dig(cfg, "submission", "office_id"), 3))
+    lines.append(_el("提出先名称", dig(cfg, "submission", "office_name"), 3))
+    lines.append("\t\t</提出先情報>")
+    lines.append("\t</構成情報>")
+    lines.append("\t<その他>")
+    corporate = dig(cfg, "company", "corporate_number") or dig(
+        cfg, "applicant", "corporate_number"
+    )
+    lines.append(_el("法人番号", corporate, 2))
+    lines.append("\t</その他>")
+    lines.append("</DataRoot>")
+    return "\n".join(lines) + "\n"
+
+
+def build_part_kousei_xml(procedure: Procedure, part, cfg: dict) -> str:
+    """様式/添付フォルダに入る kousei<タイムスタンプ>.xml を組み立てる。
+
+    公式アプリの書き出し形式: 様式ID・STYLESHEET はフォルダの共通部ID、
+    手続ID はフォルダ名、申請種別は「申請書作成」、申請者情報等は空。
+    様式フォルダ（data_id あり）のみ申請書属性情報を持つ。
+    """
+    lines: list[str] = []
+    lines.append('<?xml version="1.0" encoding="UTF-8"?>')
+    lines.append("<DataRoot>")
+    lines.append(_el("様式ID", part.common_id, 1))
+    lines.append(_el("様式バージョン", KOUSEI_FORM_VERSION, 1))
+    lines.append(_el("STYLESHEET", f"{part.common_id}.xsl", 1))
+    lines.append("\t<構成情報>")
+    lines.append("\t\t<管理情報>")
+    lines.append("\t\t\t<手続番号>")
+    lines.append(_el("受付行政機関ID", RECEIVING_AGENCY_ID, 4))
+    lines.append(_el("手続ID", part.folder, 4))
+    lines.append("\t\t\t</手続番号>")
+    lines.append(_el("手続名称", procedure.procedure_name_for_kousei, 3))
+    lines.append(_el("初回受付番号", "", 3))
+    lines.append(_el("申請種別", "申請書作成", 3))
+    lines.append("\t\t\t<申請者連絡先情報>")
+    lines += _person_block("申請者情報", {}, 4)
+    lines += _person_block("連絡先情報", {}, 4)
+    lines.append("\t\t\t\t<委任登録票添付情報>")
+    lines.append(_el("発行番号", "", 5))
+    lines.append(_el("委任登録票名称", "", 5))
+    lines.append(_el("委任登録票ファイル名称", "", 5))
+    lines.append("\t\t\t\t</委任登録票添付情報>")
+    lines.append("\t\t\t</申請者連絡先情報>")
+    lines.append("\t\t</管理情報>")
+    _empty_fee_and_inquiry(lines)
+    lines.append("\t\t<提出先情報>")
+    lines.append(_el("提出先識別子", "", 3))
+    lines.append(_el("提出先名称", "", 3))
+    lines.append("\t\t</提出先情報>")
+    if part.data_id:
+        lines.append("\t\t<申請書属性情報>")
+        lines.append(_el("申請書様式ID", part.data_id, 3))
+        lines.append(_el("申請書様式バージョン", "0001", 3))
+        lines.append(_el("申請書様式名称", part.form_name, 3))
+        lines.append(_el("申請書ファイル名称", part.data_filename or "", 3))
+        lines.append("\t\t</申請書属性情報>")
+    lines.append("\t</構成情報>")
+    lines.append("\t<その他>")
+    lines.append(_el("法人番号", "", 2))
+    lines.append("\t</その他>")
+    lines.append("</DataRoot>")
+    return "\n".join(lines) + "\n"
+
+
+def part_kousei_filename(when, index: int) -> str:
+    """kousei<タイムスタンプ>.xml のファイル名（実物はフォルダごとに数msずつずれる）。"""
+    import datetime as _dt
+
+    t = when + _dt.timedelta(milliseconds=4 * index)
+    return f"kousei{t.strftime('%Y%m%d%H%M%S')}{t.microsecond // 1000:03d}.xml"
