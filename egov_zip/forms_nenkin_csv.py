@@ -40,7 +40,7 @@ import datetime
 
 from .config import dig
 from .forms import _fill, _section
-from .kousei import split_postal_code
+from .kousei import normalize_digits, split_postal_code
 
 # ---------------------------------------------------------------------------
 # CSV添付方式シェル（A-330545-001_1）の空様式XML構造
@@ -162,10 +162,13 @@ def _build_shell_xml(
     xml = _fill_shell_date(xml, "提出年月日", filing_date)
 
     # --- 事業所整理記号・事業所番号（年金専用キー、未設定なら空） ---
+    # 都道府県コードと事業所番号は数字のみの項目として正規化する。
+    # 郡市区記号・事業所記号は数字以外を含み得るためそのまま書く
+    # （forms_kenpo と同じ判断）。
     xml = _fill(
         xml,
         "事業所整理記号x都道府県コード",
-        dig(cfg, "company", "pension_code_pref"),
+        normalize_digits(dig(cfg, "company", "pension_code_pref")),
     )
     xml = _fill(
         xml,
@@ -178,7 +181,9 @@ def _build_shell_xml(
         dig(cfg, "company", "pension_code_office"),
     )
     xml = _fill(
-        xml, "事業所番号", dig(cfg, "company", "pension_office_number")
+        xml,
+        "事業所番号",
+        normalize_digits(dig(cfg, "company", "pension_office_number")),
     )
 
     # --- 届書数（自手続き分と合計のみ。他は空様式のまま） ---
@@ -209,12 +214,14 @@ def _build_shell_xml(
         "電話番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "市外局番", dig(cfg, "company", "phone_area")),
+                _fill(
+                    b, "市外局番", normalize_digits(dig(cfg, "company", "phone_area"))
+                ),
                 "局番",
-                dig(cfg, "company", "phone_city"),
+                normalize_digits(dig(cfg, "company", "phone_city")),
             ),
             "番号",
-            dig(cfg, "company", "phone_subscriber"),
+            normalize_digits(dig(cfg, "company", "phone_subscriber")),
         ),
     )
     # 添付書類フラグ・社会保険労務士名・通知書希望形式は、CSVの配置が

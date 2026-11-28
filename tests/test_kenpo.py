@@ -15,6 +15,10 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from egov_zip.forms_kenpo import (  # noqa: E402
+    build_kenpo_shutoku_xml,
+    build_kenpo_sousitsu_xml,
+)
 from egov_zip.generate import generate_zip  # noqa: E402
 from egov_zip.procedures import PROCEDURES  # noqa: E402
 from egov_zip.validate import validate_zip  # noqa: E402
@@ -171,6 +175,77 @@ class KenpoGenerateTest(unittest.TestCase):
             "\t\t\t\t<P1_日>30</P1_日>",
             form,
         )
+
+
+class KenpoNormalizeDigitsTest(unittest.TestCase):
+    """数字のみ項目の正規化（RT7 で個人番号 "1234-567890" が文字種エラー）。"""
+
+    def _cfg(self, **company_overrides):
+        return {
+            **DUMMY_CFG,
+            "company": {**DUMMY_CFG["company"], **company_overrides},
+        }
+
+    def test_personal_number_hyphen_stripped(self):
+        emp = dict(DUMMY_EMPLOYEE, my_number="1234-567890")
+        xml = build_kenpo_shutoku_xml(emp, DUMMY_CFG, FILING)
+        self.assertIn(
+            "<P1_個人番号または基礎年金番号>1234567890</P1_個人番号または基礎年金番号>",
+            xml,
+        )
+        self.assertNotIn("1234-567890", xml)
+
+    def test_personal_number_fullwidth_digits(self):
+        emp = dict(DUMMY_EMPLOYEE, my_number="１２３４５６７８９０１２")
+        xml = build_kenpo_shutoku_xml(emp, DUMMY_CFG, FILING)
+        self.assertIn(
+            "<P1_個人番号または基礎年金番号>123456789012</P1_個人番号または基礎年金番号>",
+            xml,
+        )
+
+    def test_basic_pension_number_fallback_normalized(self):
+        emp = dict(DUMMY_EMPLOYEE, my_number="", basic_pension_number="1234-567890")
+        xml = build_kenpo_shutoku_xml(emp, DUMMY_CFG, FILING)
+        self.assertIn(
+            "<P1_個人番号または基礎年金番号>1234567890</P1_個人番号または基礎年金番号>",
+            xml,
+        )
+
+    def test_office_number_and_phone_normalized(self):
+        cfg = self._cfg(
+            kenpo_office_number="123-45",
+            kenpo_symbol_prefecture="１３",
+            phone_area="０３",
+            phone_city="000-0",
+        )
+        xml = build_kenpo_shutoku_xml(DUMMY_EMPLOYEE, cfg, FILING)
+        self.assertIn("<P1_事業所番号>12345</P1_事業所番号>", xml)
+        self.assertIn(
+            "<P1_事業所整理記号x都道府県コード>13</P1_事業所整理記号x都道府県コード>",
+            xml,
+        )
+        self.assertIn("<P1_市外局番>03</P1_市外局番>", xml)
+        self.assertIn("<P1_局番>0000</P1_局番>", xml)
+
+    def test_symbol_parts_not_normalized(self):
+        # 郡市区記号・事業所記号は check.xml に文字種の指定が無く、
+        # 数字以外（カナ・英字・ハイフン）を含み得るためそのまま書く
+        cfg = self._cfg(
+            kenpo_symbol_municipality="ア1",
+            kenpo_symbol_office="A-1",
+        )
+        xml = build_kenpo_shutoku_xml(DUMMY_EMPLOYEE, cfg, FILING)
+        self.assertIn(
+            "<P1_事業所整理記号x郡市区記号>ア1</P1_事業所整理記号x郡市区記号>", xml
+        )
+        self.assertIn(
+            "<P1_事業所整理記号x事業所記号>A-1</P1_事業所整理記号x事業所記号>", xml
+        )
+
+    def test_sousitsu_sort_number_normalized(self):
+        emp = dict(DUMMY_EMPLOYEE, insured_sort_number="12-34")
+        xml = build_kenpo_sousitsu_xml(emp, DUMMY_CFG, FILING)
+        self.assertIn("<P1_被保険者整理番号>1234</P1_被保険者整理番号>", xml)
 
 
 if __name__ == "__main__":

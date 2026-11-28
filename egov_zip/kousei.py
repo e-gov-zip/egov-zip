@@ -23,6 +23,27 @@ _FW_DIGITS_TO_HW = str.maketrans("０１２３４５６７８９", "0123456789")
 _HW_TO_FW = str.maketrans("0123456789-", "０１２３４５６７８９－")
 
 
+def normalize_digits(value: str | None) -> str:
+    """数字のみで構成される項目の値を正規化する。
+
+    個人番号・基礎年金番号・被保険者番号・事業所番号・電話番号の各部・
+    法人番号など、公式の文字種チェック（様式の check.xml）が半角数字
+    のみを許す項目向け。全角数字は半角化し、ハイフン（半角/全角）と
+    空白（半角/全角）を取り除く。ハイフン付きのまま書くと文字種
+    エラーになる（実アプリ往復テストで個人番号 "1234-567890" が
+    弾かれたことを確認済み）。
+    """
+    return (
+        str(value or "")
+        .translate(_FW_DIGITS_TO_HW)
+        .replace("-", "")
+        .replace("－", "")
+        .replace(" ", "")
+        .replace("　", "")
+        .strip()
+    )
+
+
 def split_postal_code(value: str | None) -> tuple[str, str]:
     """郵便番号を (前半3桁, 後半4桁) に分割する。
 
@@ -31,13 +52,7 @@ def split_postal_code(value: str | None) -> tuple[str, str]:
     （例: "-0001"）文字種・文字数エラーになる。アプリ自身の書き出しでも
     郵便番号はハイフンなし7桁であることを確認済み。
     """
-    digits = (
-        str(value or "")
-        .translate(_FW_DIGITS_TO_HW)
-        .replace("-", "")
-        .replace("－", "")
-        .strip()
-    )
+    digits = normalize_digits(value)
     return digits[:3], digits[3:]
 
 
@@ -169,7 +184,7 @@ def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
     corporate = dig(cfg, "company", "corporate_number") or dig(
         cfg, "applicant", "corporate_number"
     )
-    lines.append(_el("法人番号", corporate, 2))
+    lines.append(_el("法人番号", normalize_digits(corporate), 2))
     lines.append("\t</その他>")
     lines.append("</DataRoot>")
     _ = company  # company 節は様式XML側で使用。kousei では applicant を使用
@@ -243,7 +258,7 @@ def _build_main_kousei_multi(procedure: Procedure, cfg: dict) -> str:
     corporate = dig(cfg, "company", "corporate_number") or dig(
         cfg, "applicant", "corporate_number"
     )
-    lines.append(_el("法人番号", corporate, 2))
+    lines.append(_el("法人番号", normalize_digits(corporate), 2))
     lines.append("\t</その他>")
     lines.append("</DataRoot>")
     return "\n".join(lines) + "\n"

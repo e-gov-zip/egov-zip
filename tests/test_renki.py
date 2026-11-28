@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from egov_zip.forms_renki import (  # noqa: E402
     build_shutoku_renki_csv,
+    build_shutoku_renki_xml,
     build_soshitsu_renki_csv,
 )
 from egov_zip.generate import generate_zip  # noqa: E402
@@ -124,6 +125,22 @@ class RenkiCsvTest(unittest.TestCase):
         self.assertIn("離職年月日", rows[0])
         sep_idx = rows[0].index("離職年月日")
         self.assertEqual(rows[2][sep_idx], "2026-10-31")
+
+
+class RenkiNormalizeDigitsTest(unittest.TestCase):
+    def test_soukatsuhyo_numbers_normalized(self):
+        # 総括票の事業所番号・電話番号は数字のみ項目として正規化する
+        cfg = {
+            **DUMMY_CFG,
+            "company": {
+                **DUMMY_CFG["company"],
+                "insured_number_6": "1234-56",
+                "phone_city": "000-0",
+            },
+        }
+        xml = build_shutoku_renki_xml([DUMMY_EMPLOYEE], cfg)
+        self.assertIn("<事業所番号6桁>123456</事業所番号6桁>", xml)
+        self.assertIn("<市内局番>0000</市内局番>", xml)
 
 
 if __name__ == "__main__":

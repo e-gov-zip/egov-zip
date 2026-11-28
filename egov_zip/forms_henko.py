@@ -49,7 +49,7 @@ import datetime
 
 from .config import dig
 from .forms import _fill, _fill_date, _g, _section
-from .kousei import split_postal_code
+from .kousei import normalize_digits, split_postal_code
 
 # ---------------------------------------------------------------------------
 # 変更届（495008680030800300）の空様式XML構造
@@ -203,24 +203,30 @@ HENKO_BLANK_XML = (
 def _office_number(block: str, cfg: dict) -> str:
     return _fill(
         _fill(
-            _fill(block, "事業所番号4桁", dig(cfg, "company", "insured_number_4")),
+            _fill(
+                block,
+                "事業所番号4桁",
+                normalize_digits(dig(cfg, "company", "insured_number_4")),
+            ),
             "事業所番号6桁",
-            dig(cfg, "company", "insured_number_6"),
+            normalize_digits(dig(cfg, "company", "insured_number_6")),
         ),
         "事業所番号CD",
-        dig(cfg, "company", "insured_number_cd"),
+        normalize_digits(dig(cfg, "company", "insured_number_cd")),
     )
 
 
 def _phone(block: str, cfg: dict) -> str:
     return _fill(
         _fill(
-            _fill(block, "市外局番", dig(cfg, "company", "phone_area")),
+            _fill(
+                block, "市外局番", normalize_digits(dig(cfg, "company", "phone_area"))
+            ),
             "市内局番",
-            dig(cfg, "company", "phone_city"),
+            normalize_digits(dig(cfg, "company", "phone_city")),
         ),
         "加入者番号",
-        dig(cfg, "company", "phone_subscriber"),
+        normalize_digits(dig(cfg, "company", "phone_subscriber")),
     )
 
 

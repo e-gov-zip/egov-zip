@@ -14,6 +14,8 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from egov_zip.forms_henko import build_henko_xml  # noqa: E402
+from egov_zip.forms_kyufu import build_korei_xml  # noqa: E402
 from egov_zip.generate import generate_zip  # noqa: E402
 from egov_zip.procedures import PROCEDURES  # noqa: E402
 from egov_zip.validate import validate_zip  # noqa: E402
@@ -172,6 +174,34 @@ class HenkoKyufuGenerateTest(unittest.TestCase):
         self.assertIn("<被保険者番号4桁>1234</被保険者番号4桁>", form)
         self.assertIn("<支払われた賃金額2>20000</支払われた賃金額2>", form)
         self.assertIn("<就業日数2>2</就業日数2>", form)
+
+
+class HenkoKyufuNormalizeDigitsTest(unittest.TestCase):
+    """数字のみ項目の正規化（変更届・給付系）。"""
+
+    def _cfg(self, **company_overrides):
+        return {
+            **DUMMY_CFG,
+            "company": {**DUMMY_CFG["company"], **company_overrides},
+        }
+
+    def test_henko_office_number_and_phone_normalized(self):
+        cfg = self._cfg(insured_number_4="00-00", phone_subscriber="000-0")
+        xml = build_henko_xml(DUMMY_HENKO, cfg)
+        self.assertIn("<事業所番号4桁>0000</事業所番号4桁>", xml)
+        self.assertIn("<加入者番号>0000</加入者番号>", xml)
+
+    def test_korei_insured_number_normalized(self):
+        emp = dict(
+            DUMMY_KOREI,
+            insured_number_4="12-34",
+            insured_number_6="1234-56",
+            insured_number_cd="１",
+        )
+        xml = build_korei_xml(emp, DUMMY_CFG)
+        self.assertIn("<被保険者番号4桁>1234</被保険者番号4桁>", xml)
+        self.assertIn("<被保険者番号6桁>123456</被保険者番号6桁>", xml)
+        self.assertIn("<被保険者番号CD>1</被保険者番号CD>", xml)
 
 
 if __name__ == "__main__":

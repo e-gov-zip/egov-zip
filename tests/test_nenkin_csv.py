@@ -207,6 +207,28 @@ class NenkinCsvGenerateTest(unittest.TestCase):
         self.assertEqual(shell_text(root, "事業所番号"), "")
         self.assertEqual(shell_text(root, "事業所名称"), "サンプル事業所")
 
+    def test_pension_numbers_normalized(self):
+        # 都道府県コード・事業所番号・電話番号は数字のみ項目として正規化。
+        # 郡市区記号・事業所記号は数字以外を含み得るためそのまま
+        cfg = {
+            **DUMMY_CFG,
+            "company": {
+                **DUMMY_CFG["company"],
+                "pension_code_pref": "１３",
+                "pension_code_city": "ア1",
+                "pension_office_number": "123-45",
+                "phone_area": "０３",
+            },
+        }
+        xml = forms_nenkin_csv.build_santei_xml(
+            DUMMY_EMPLOYEES, cfg, filing_date=FILING_DATE
+        )
+        root = ET.fromstring(xml)
+        self.assertEqual(shell_text(root, "事業所整理記号x都道府県コード"), "13")
+        self.assertEqual(shell_text(root, "事業所整理記号x郡市区記号"), "ア1")
+        self.assertEqual(shell_text(root, "事業所番号"), "12345")
+        self.assertEqual(shell_text(root, "市外局番"), "03")
+
 
 if __name__ == "__main__":
     unittest.main()

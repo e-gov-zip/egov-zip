@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import csv
+import datetime
 import importlib.util
 import json
 import os
@@ -19,7 +20,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from egov_zip.employees import load_employees  # noqa: E402
 from egov_zip.generate import generate_zip  # noqa: E402
-from egov_zip.kousei import build_kousei_xml, split_postal_code  # noqa: E402
+from egov_zip.forms import build_shutoku_xml  # noqa: E402
+from egov_zip.kousei import (  # noqa: E402
+    build_kousei_xml,
+    normalize_digits,
+    split_postal_code,
+)
 from egov_zip.privacy import (  # noqa: E402
     PERSONAL_FIELDS,
     assert_no_personal_data,
@@ -196,6 +202,65 @@ class KouseiFormatTest(unittest.TestCase):
         # 住所の数字・ハイフンは全角でないとアプリが受理しない
         self.assertIn("東京都千代田区千代田１－１－１", xml)
         self.assertNotIn("千代田1-1-1", xml)
+
+
+class NormalizeDigitsTest(unittest.TestCase):
+    """数字のみ項目の正規化（実アプリで個人番号のハイフンが弾かれた欠陥）。"""
+
+    def test_strips_hyphens_and_spaces(self):
+        self.assertEqual(normalize_digits("1234-567890"), "1234567890")
+        self.assertEqual(normalize_digits("1234－567890"), "1234567890")
+        self.assertEqual(normalize_digits("03 0000 0000"), "0300000000")
+        self.assertEqual(normalize_digits(" 1234 "), "1234")
+
+    def test_fullwidth_digits_become_halfwidth(self):
+        self.assertEqual(normalize_digits("１２３４５６７８９０１２"), "123456789012")
+        self.assertEqual(normalize_digits("０３"), "03")
+
+    def test_empty_and_none(self):
+        self.assertEqual(normalize_digits(""), "")
+        self.assertEqual(normalize_digits(None), "")
+
+    def test_shutoku_numbers_normalized(self):
+        emp = dict(
+            DUMMY_EMPLOYEE,
+            my_number="1234-567890",
+            insured_number_4="12-34",
+            insured_number_6="1234-56",
+            insured_number_cd="１",
+        )
+        cfg = {
+            **DUMMY_CFG,
+            "company": {
+                **DUMMY_CFG["company"],
+                "insured_number_4": "00-00",
+                "phone_area": "０３",
+                "phone_city": "000-0",
+            },
+        }
+        xml = build_shutoku_xml(emp, cfg, datetime.date(2026, 4, 1))
+        self.assertIn("<個人番号>1234567890</個人番号>", xml)
+        self.assertIn("<被保険者番号4桁>1234</被保険者番号4桁>", xml)
+        self.assertIn("<被保険者番号6桁>123456</被保険者番号6桁>", xml)
+        self.assertIn("<被保険者番号CD>1</被保険者番号CD>", xml)
+        self.assertIn("<事業所番号4桁>0000</事業所番号4桁>", xml)
+        self.assertIn("<市外局番>03</市外局番>", xml)
+        self.assertIn("<市内局番>0000</市内局番>", xml)
+        self.assertNotIn("1234-567890", xml)
+
+    def test_kousei_corporate_number_normalized_but_phone_kept(self):
+        cfg = {
+            **DUMMY_CFG,
+            "company": {
+                **DUMMY_CFG["company"],
+                "corporate_number": "0000-000000000",
+            },
+        }
+        xml = build_kousei_xml(PROCEDURES["shutoku"], cfg)
+        self.assertIn("<法人番号>0000000000000</法人番号>", xml)
+        # kousei の電話番号は単一欄で、アプリ自身の書き出しも
+        # ハイフン付きのため正規化しない
+        self.assertIn("<電話番号>03-0000-0000</電話番号>", xml)
 
 
 class EmployeesTest(unittest.TestCase):

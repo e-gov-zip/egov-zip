@@ -14,6 +14,7 @@ import re
 from xml.sax.saxutils import escape
 
 from .config import dig
+from .kousei import normalize_digits
 from .wareki import to_wareki
 
 # ---------------------------------------------------------------------------
@@ -213,18 +214,20 @@ def build_shutoku_xml(
     xml = SHUTOKU_BLANK_XML
 
     # --- 被保険者 ---
-    xml = _fill(xml, "個人番号", _g(emp, "my_number"))
+    xml = _fill(xml, "個人番号", normalize_digits(_g(emp, "my_number")))
     xml = _section(
         xml,
         "被保険者番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "被保険者番号4桁", _g(emp, "insured_number_4")),
+                _fill(
+                    b, "被保険者番号4桁", normalize_digits(_g(emp, "insured_number_4"))
+                ),
                 "被保険者番号6桁",
-                _g(emp, "insured_number_6"),
+                normalize_digits(_g(emp, "insured_number_6")),
             ),
             "被保険者番号CD",
-            _g(emp, "insured_number_cd"),
+            normalize_digits(_g(emp, "insured_number_cd")),
         ),
     )
     xml = _fill(xml, "取得", _g(emp, "acquisition_type"))
@@ -295,12 +298,16 @@ def build_shutoku_xml(
         "事業所番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "事業所番号4桁", dig(cfg, "company", "insured_number_4")),
+                _fill(
+                    b,
+                    "事業所番号4桁",
+                    normalize_digits(dig(cfg, "company", "insured_number_4")),
+                ),
                 "事業所番号6桁",
-                dig(cfg, "company", "insured_number_6"),
+                normalize_digits(dig(cfg, "company", "insured_number_6")),
             ),
             "事業所番号CD",
-            dig(cfg, "company", "insured_number_cd"),
+            normalize_digits(dig(cfg, "company", "insured_number_cd")),
         ),
     )
     xml = _fill(xml, "事業所名称", dig(cfg, "company", "office_name"))
@@ -313,12 +320,16 @@ def build_shutoku_xml(
             "電話番号",
             lambda pb: _fill(
                 _fill(
-                    _fill(pb, "市外局番", dig(cfg, "company", "phone_area")),
+                    _fill(
+                        pb,
+                        "市外局番",
+                        normalize_digits(dig(cfg, "company", "phone_area")),
+                    ),
                     "市内局番",
-                    dig(cfg, "company", "phone_city"),
+                    normalize_digits(dig(cfg, "company", "phone_city")),
                 ),
                 "加入者番号",
-                dig(cfg, "company", "phone_subscriber"),
+                normalize_digits(dig(cfg, "company", "phone_subscriber")),
             ),
         )
         return block

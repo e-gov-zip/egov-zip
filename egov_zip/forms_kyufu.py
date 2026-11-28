@@ -49,6 +49,7 @@ import re
 
 from .config import dig
 from .forms import _fill, _fill_date, _g, _section
+from .kousei import normalize_digits
 from .wareki import to_wareki
 
 # ---------------------------------------------------------------------------
@@ -494,12 +495,14 @@ def _fill_insured_number(xml: str, emp: dict) -> str:
         "被保険者番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "被保険者番号4桁", _g(emp, "insured_number_4")),
+                _fill(
+                    b, "被保険者番号4桁", normalize_digits(_g(emp, "insured_number_4"))
+                ),
                 "被保険者番号6桁",
-                _g(emp, "insured_number_6"),
+                normalize_digits(_g(emp, "insured_number_6")),
             ),
             "被保険者番号CD",
-            _g(emp, "insured_number_cd"),
+            normalize_digits(_g(emp, "insured_number_cd")),
         ),
     )
 
@@ -510,12 +513,16 @@ def _fill_office_number(xml: str, cfg: dict) -> str:
         "事業所番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "事業所番号4桁", dig(cfg, "company", "insured_number_4")),
+                _fill(
+                    b,
+                    "事業所番号4桁",
+                    normalize_digits(dig(cfg, "company", "insured_number_4")),
+                ),
                 "事業所番号6桁",
-                dig(cfg, "company", "insured_number_6"),
+                normalize_digits(dig(cfg, "company", "insured_number_6")),
             ),
             "事業所番号CD",
-            dig(cfg, "company", "insured_number_cd"),
+            normalize_digits(dig(cfg, "company", "insured_number_cd")),
         ),
     )
 
@@ -535,12 +542,16 @@ def _fill_proof_and_application(xml: str, emp: dict, cfg: dict, filing_date) -> 
             "事業所_電話番号",
             lambda pb: _fill(
                 _fill(
-                    _fill(pb, "市外局番", dig(cfg, "company", "phone_area")),
+                    _fill(
+                        pb,
+                        "市外局番",
+                        normalize_digits(dig(cfg, "company", "phone_area")),
+                    ),
                     "市内局番",
-                    dig(cfg, "company", "phone_city"),
+                    normalize_digits(dig(cfg, "company", "phone_city")),
                 ),
                 "加入者番号",
-                dig(cfg, "company", "phone_subscriber"),
+                normalize_digits(dig(cfg, "company", "phone_subscriber")),
             ),
         )
         block = _fill(block, "事業主氏名", dig(cfg, "company", "employer_name"))

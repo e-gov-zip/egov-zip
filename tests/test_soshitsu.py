@@ -116,6 +116,25 @@ class SoshitsuBuilderTest(unittest.TestCase):
         # 生年月日 1990-05-10 は 平成2年5月10日
         self.assertIn("<年号>平成</年号>", xml)
 
+    def test_f01_numbers_normalized(self):
+        # 数字のみ項目: ハイフン・全角数字は正規化してから書く
+        emp = dict(
+            DUMMY_EMPLOYEE,
+            my_number="1234-567890",
+            insured_number_4="12-34",
+            insured_number_6="1234-56",
+        )
+        cfg = {
+            **DUMMY_CFG,
+            "company": {**DUMMY_CFG["company"], "phone_area": "０３"},
+        }
+        xml = build_soshitsu_f01_xml(emp, cfg)
+        self.assertIn("<個人番号>1234567890</個人番号>", xml)
+        self.assertIn("<被保険者番号4桁>1234</被保険者番号4桁>", xml)
+        self.assertIn("<被保険者番号6桁>123456</被保険者番号6桁>", xml)
+        self.assertIn("<市外局番>03</市外局番>", xml)
+        self.assertNotIn("1234-567890", xml)
+
     def test_f02_dummy_values_land_and_blocks_preserved(self):
         xml = build_soshitsu_f02_xml(DUMMY_EMPLOYEE, DUMMY_CFG)
         self.assertIn("<離職者氏名>山田　花子</離職者氏名>", xml)

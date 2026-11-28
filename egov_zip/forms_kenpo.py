@@ -32,7 +32,7 @@ import datetime
 
 from .config import dig
 from .forms import _fill, _g, _section
-from .kousei import split_postal_code
+from .kousei import normalize_digits, split_postal_code
 from .wareki import to_wareki
 
 # 元号名 → 年金系様式の元号コード（XSL の表示分岐で確認）
@@ -61,11 +61,16 @@ def _fill_wareki_date(
 def _fill_office(xml: str, cfg: dict, filing_date: datetime.date) -> str:
     """事業所情報と提出年月日（両様式共通の並び）を設定から埋める。"""
     xml = _fill_wareki_date(xml, "P1_提出年月日", filing_date.isoformat(), with_era=False)
+    # 都道府県コードは数字のみ（check.xml で確認）。一方、郡市区記号・
+    # 事業所記号は文字種の指定が無く（文字数チェックのみ）数字以外を
+    # 含み得るため、正規化せずそのまま書く。
     xml = _fill(
         xml,
         "P1_事業所整理記号x都道府県コード",
-        dig(cfg, "company", "kenpo_symbol_prefecture")
-        or dig(cfg, "company", "office_symbol_prefecture"),
+        normalize_digits(
+            dig(cfg, "company", "kenpo_symbol_prefecture")
+            or dig(cfg, "company", "office_symbol_prefecture")
+        ),
     )
     xml = _fill(
         xml,
@@ -82,8 +87,10 @@ def _fill_office(xml: str, cfg: dict, filing_date: datetime.date) -> str:
     xml = _fill(
         xml,
         "P1_事業所番号",
-        dig(cfg, "company", "kenpo_office_number")
-        or dig(cfg, "company", "pension_office_number"),
+        normalize_digits(
+            dig(cfg, "company", "kenpo_office_number")
+            or dig(cfg, "company", "pension_office_number")
+        ),
     )
     postal_head, postal_tail = split_postal_code(
         dig(cfg, "company", "office_postal_code") or dig(cfg, "company", "postal_code")
@@ -102,20 +109,28 @@ def _fill_office(xml: str, cfg: dict, filing_date: datetime.date) -> str:
         "P1_電話番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "P1_市外局番", dig(cfg, "company", "phone_area")),
+                _fill(
+                    b,
+                    "P1_市外局番",
+                    normalize_digits(dig(cfg, "company", "phone_area")),
+                ),
                 "P1_局番",
-                dig(cfg, "company", "phone_city"),
+                normalize_digits(dig(cfg, "company", "phone_city")),
             ),
             "P1_番号",
-            dig(cfg, "company", "phone_subscriber"),
+            normalize_digits(dig(cfg, "company", "phone_subscriber")),
         ),
     )
     return xml
 
 
 def _personal_number(emp: dict) -> str:
-    """個人番号（マイナンバー）または基礎年金番号。"""
-    return _g(emp, "my_number") or _g(emp, "basic_pension_number")
+    """個人番号（マイナンバー）または基礎年金番号。
+
+    様式の check.xml では半角数字のみ許可されるため、ハイフン付き
+    （例: "1234-567890"）や全角数字は正規化してから書く。
+    """
+    return normalize_digits(_g(emp, "my_number") or _g(emp, "basic_pension_number"))
 
 
 # ---------------------------------------------------------------------------
@@ -365,7 +380,9 @@ def build_kenpo_sousitsu_xml(
     xml = _fill_office(xml, cfg, filing_date)
 
     # --- 被保険者 ---
-    xml = _fill(xml, "P1_被保険者整理番号", _g(emp, "insured_sort_number"))
+    xml = _fill(
+        xml, "P1_被保険者整理番号", normalize_digits(_g(emp, "insured_sort_number"))
+    )
     xml = _fill(xml, "P1_氏名xカナ氏名", _g(emp, "name_kana"))
     xml = _fill(xml, "P1_氏名x漢字氏名", _g(emp, "name"))
     xml = _fill_wareki_date(xml, "P1_生年月日", _g(emp, "birth_date") or None)

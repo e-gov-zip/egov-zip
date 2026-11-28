@@ -35,7 +35,7 @@ import io
 
 from .config import dig
 from .forms import _fill, _fill_date, _section
-from .kousei import split_postal_code
+from .kousei import normalize_digits, split_postal_code
 
 SHUTOKU_RENKI_BLANK_XML = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -132,12 +132,16 @@ def _build_soukatsuhyo_xml(blank, employees, cfg, filing_date):
         "事業所番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "事業所番号4桁", dig(cfg, "company", "insured_number_4")),
+                _fill(
+                    b,
+                    "事業所番号4桁",
+                    normalize_digits(dig(cfg, "company", "insured_number_4")),
+                ),
                 "事業所番号6桁",
-                dig(cfg, "company", "insured_number_6"),
+                normalize_digits(dig(cfg, "company", "insured_number_6")),
             ),
             "事業所番号CD",
-            dig(cfg, "company", "insured_number_cd"),
+            normalize_digits(dig(cfg, "company", "insured_number_cd")),
         ),
     )
     xml = _fill_date(xml, "作成年月日", filing_date.isoformat())
@@ -163,12 +167,16 @@ def _build_soukatsuhyo_xml(blank, employees, cfg, filing_date):
         "事業主電話番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "市外局番", dig(cfg, "company", "phone_area")),
+                _fill(
+                    b,
+                    "市外局番",
+                    normalize_digits(dig(cfg, "company", "phone_area")),
+                ),
                 "市内局番",
-                dig(cfg, "company", "phone_city"),
+                normalize_digits(dig(cfg, "company", "phone_city")),
             ),
             "加入者番号",
-            dig(cfg, "company", "phone_subscriber"),
+            normalize_digits(dig(cfg, "company", "phone_subscriber")),
         ),
     )
     # 社会保険労務士記載欄は設定に対応項目が無いため空のままにする

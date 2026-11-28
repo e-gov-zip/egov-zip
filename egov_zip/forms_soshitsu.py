@@ -18,6 +18,7 @@ import datetime
 
 from .config import dig
 from .forms import _fill, _fill_date, _g, _section
+from .kousei import normalize_digits
 
 
 SOSHITSU_F01_BLANK_XML = (
@@ -1054,12 +1055,14 @@ def _numbers(xml: str, emp: dict, cfg: dict) -> str:
         "被保険者番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "被保険者番号4桁", _g(emp, "insured_number_4")),
+                _fill(
+                    b, "被保険者番号4桁", normalize_digits(_g(emp, "insured_number_4"))
+                ),
                 "被保険者番号6桁",
-                _g(emp, "insured_number_6"),
+                normalize_digits(_g(emp, "insured_number_6")),
             ),
             "被保険者番号CD",
-            _g(emp, "insured_number_cd"),
+            normalize_digits(_g(emp, "insured_number_cd")),
         ),
     )
     xml = _section(
@@ -1067,12 +1070,16 @@ def _numbers(xml: str, emp: dict, cfg: dict) -> str:
         "事業所番号",
         lambda b: _fill(
             _fill(
-                _fill(b, "事業所番号4桁", dig(cfg, "company", "insured_number_4")),
+                _fill(
+                    b,
+                    "事業所番号4桁",
+                    normalize_digits(dig(cfg, "company", "insured_number_4")),
+                ),
                 "事業所番号6桁",
-                dig(cfg, "company", "insured_number_6"),
+                normalize_digits(dig(cfg, "company", "insured_number_6")),
             ),
             "事業所番号CD",
-            dig(cfg, "company", "insured_number_cd"),
+            normalize_digits(dig(cfg, "company", "insured_number_cd")),
         ),
     )
     return xml
@@ -1084,12 +1091,14 @@ def _phone(block: str, cfg: dict) -> str:
         "電話番号",
         lambda pb: _fill(
             _fill(
-                _fill(pb, "市外局番", dig(cfg, "company", "phone_area")),
+                _fill(
+                    pb, "市外局番", normalize_digits(dig(cfg, "company", "phone_area"))
+                ),
                 "市内局番",
-                dig(cfg, "company", "phone_city"),
+                normalize_digits(dig(cfg, "company", "phone_city")),
             ),
             "加入者番号",
-            dig(cfg, "company", "phone_subscriber"),
+            normalize_digits(dig(cfg, "company", "phone_subscriber")),
         ),
     )
 
@@ -1103,7 +1112,7 @@ def build_soshitsu_f01_xml(
     xml = SOSHITSU_F01_BLANK_XML
 
     xml = _numbers(xml, emp, cfg)
-    xml = _fill(xml, "個人番号", _g(emp, "my_number"))
+    xml = _fill(xml, "個人番号", normalize_digits(_g(emp, "my_number")))
     # F01 の被保険者氏名は公式仕様で全角カタカナ＋全角数字＋一部記号のみ
     # （様式の check.xml で確認済み。漢字・ひらがな不可）。フリガナ欄が
     # 別に無い様式のため、氏名欄にはカナ氏名（name_kana）を入れる。
