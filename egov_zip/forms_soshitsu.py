@@ -22,7 +22,7 @@ import datetime
 
 from .config import dig
 from .forms import _fill, _fill_date, _g, _section
-from .kousei import normalize_digits
+from .kousei import normalize_digits, to_fullwidth_address
 
 
 SOSHITSU_F01_BLANK_XML = (
@@ -1169,6 +1169,17 @@ def _build_soshitsu_form(
     xml = _fill(xml, "雇用形態", _g(emp, "employment_type"))
     # 様式の事業所名称欄は「事業所名略称」。
     xml = _fill(xml, "事業所名略称", dig(cfg, "company", "office_name"))
+    # 住所又は居所・被保険者でなくなったことの原因は様式の check.xml で
+    # 必須（omitDisabled チェックあり・全角・住所は64字以内／原因は
+    # 110字以内）。未出力だと実アプリの内容確認で「未入力」エラーに
+    # なる（離職票あり RT3／離職票なし RT8 で確認）。従業員データに
+    # 無い場合は空のまま（アプリ側で入力する前提）。
+    xml = _fill(xml, "住所又は居所", to_fullwidth_address(_g(emp, "address")))
+    xml = _fill(
+        xml,
+        "被保険者でなくなったことの原因",
+        to_fullwidth_address(_g(emp, "loss_reason")),
+    )
     xml = _fill(xml, "備考", _g(emp, "remarks"))
     xml = _fill_date(xml, "届出年月日", filing_date.isoformat())
 

@@ -60,6 +60,7 @@ HEADER_MAP = {
     "離職年月日": "loss_date",
     "喪失原因": "loss_cause",
     "資格喪失原因": "loss_cause",
+    "被保険者でなくなったことの原因": "loss_reason",
     "離職票交付希望": "separation_ticket",
     "離職票交付の有無": "separation_ticket",
     "離職理由": "separation_reason",

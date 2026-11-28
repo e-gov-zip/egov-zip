@@ -214,6 +214,35 @@ class SoshitsuNashiBuilderTest(unittest.TestCase):
         self.assertIn("<離職票交付希望>2</離職票交付希望>", xml)
         self.assertNotIn("<離職票交付希望>1</離職票交付希望>", xml)
 
+    def test_required_text_fields_land(self):
+        # 住所又は居所・被保険者でなくなったことの原因は check.xml で必須。
+        # 半角数字・ハイフンは全角へ寄せて出力する（RT8 の未入力エラー対策）
+        emp = dict(
+            DUMMY_EMPLOYEE,
+            loss_cause="2",
+            address="東京都千代田区千代田1-1-1",
+            loss_reason="自己都合による退職",
+        )
+        for build in (build_soshitsu_nashi_xml, build_soshitsu_f01_xml):
+            xml = build(emp, DUMMY_CFG)
+            self.assertIn("<住所又は居所>東京都千代田区千代田１－１－１</住所又は居所>", xml)
+            self.assertIn(
+                "<被保険者でなくなったことの原因>自己都合による退職"
+                "</被保険者でなくなったことの原因>",
+                xml,
+            )
+        # 従業員データに無い場合は空要素のまま（従来動作を変えない）
+        xml = build_soshitsu_nashi_xml(DUMMY_EMPLOYEE, DUMMY_CFG)
+        self.assertIn("<住所又は居所/>", xml)
+        self.assertIn("<被保険者でなくなったことの原因/>", xml)
+
+    def test_loss_reason_header_mapping(self):
+        row = normalize_employee(
+            {"被保険者でなくなったことの原因": "自己都合による退職", "住所": "東京都千代田区千代田１－１－１"}
+        )
+        self.assertEqual(row["loss_reason"], "自己都合による退職")
+        self.assertEqual(row["address"], "東京都千代田区千代田１－１－１")
+
 
 class SoshitsuNashiGenerateTest(unittest.TestCase):
     def test_zip_validates(self):
