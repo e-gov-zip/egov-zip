@@ -167,7 +167,7 @@ PROCEDURES: dict[str, Procedure] = {
             ),
             FormPart(folder="4950008680035T01", role="attachment", common_id=COMMON_001),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         notes="複数様式。kousei.xml は構成部フォルダ (4950008680035000) に入る。"
         "各様式フォルダには kousei<タイムスタンプ>.xml が入る。",

@@ -55,6 +55,20 @@ HEADER_MAP = {
     "在留資格": "residence_status",
     "資格外活動許可の有無": "qualified_activity",
     "派遣_請負就労区分": "dispatch_type",
+    # 喪失届（離職票交付あり）用
+    "資格喪失年月日": "loss_date",
+    "離職年月日": "loss_date",
+    "喪失原因": "loss_cause",
+    "資格喪失原因": "loss_cause",
+    "離職票交付希望": "separation_ticket",
+    "離職票交付の有無": "separation_ticket",
+    "離職理由": "separation_reason",
+    "離職理由具体的事情": "separation_reason",
+    "具体的事情": "separation_reason",
+    "賃金支払基礎日数_等1": "wage_base_days_1",
+    "賃金額A_等1": "wage_amount_a_1",
+    "賃金額B_等1": "wage_amount_b_1",
+    "賃金額計_等1": "wage_amount_total_1",
 }
 
 
