@@ -214,10 +214,13 @@ PROCEDURES: dict[str, Procedure] = {
             FormPart(folder="4950008680070T01", role="attachment", common_id=COMMON_001),
             FormPart(folder="4950008680070T02", role="attachment", common_id=COMMON_001),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="連記式の実体はCSV形式届書総括票。従業員データはCSV側に乗る。",
+        notes="連記式の実体はCSV形式届書総括票。総括票は生成対応。"
+        "個人別CSVの配置・レイアウトは収集資料から未確定のためZIPには"
+        "入れない（forms_renki の冒頭注記参照。CSV参考実装はあるが"
+        "extra_builder は未配線）。",
     ),
     # ------------------------------------------------------------------
     # 雇用保険被保険者資格喪失届（連記式）（離職票交付あり）
@@ -240,10 +243,12 @@ PROCEDURES: dict[str, Procedure] = {
             FormPart(folder="4950008680072T01", role="attachment", common_id=COMMON_001),
             FormPart(folder="4950008680072T02", role="attachment", common_id=COMMON_001),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="取得連記式と同型（総括票F01＋T01/T02）。",
+        notes="取得連記式と同型（総括票F01＋T01/T02）。総括票は生成対応。"
+        "個人別CSVは取得連記式と同じく配置・レイアウト未確定のため"
+        "ZIPには入れない（forms_renki の冒頭注記参照）。",
     ),
     # ------------------------------------------------------------------
     # 健康保険・厚生年金保険 被保険者資格取得届（単記用）
