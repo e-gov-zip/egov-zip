@@ -166,10 +166,10 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("ヤマダ　ハナコ", form)
 
     def test_unimplemented_procedure_raises(self):
-        # soshitsu_ari は実装済みになったため、未実装の henko で確認する
+        # 未実装手続き（サンプル未収集の soshitsu_nashi）で確認する
         with self.assertRaises(NotImplementedError):
             generate_zip(
-                "henko",
+                "soshitsu_nashi",
                 DUMMY_EMPLOYEE,
                 DUMMY_CFG,
                 self.out,
