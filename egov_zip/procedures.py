@@ -178,6 +178,7 @@ PROCEDURES: dict[str, Procedure] = {
     "henko": Procedure(
         key="henko",
         name="雇用保険事業主事業所各種変更届",
+        display_name="雇用保険の事業所の各種変更届出（令和４年６月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950008680030000",
@@ -188,7 +189,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_henko.build_henko_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         notes="単一様式・フォルダ構成。変更内容は従業員データでなく設定/入力値で与える。",
     ),
@@ -300,16 +301,16 @@ PROCEDURES: dict[str, Procedure] = {
             FormPart(
                 folder="4950008680046F01",
                 role="form",
-                form_name="高年齢雇用継続給付受給資格確認票・（初回）高年齢雇用継続給付支給申請書",
+                form_name="高年齢雇用継続給付支給申請書",
                 data_id="495008680046800460",
                 common_id=COMMON_009,
                 builder="forms_kyufu.build_korei_xml",
             ),
             FormPart(folder="4950008680046T01", role="attachment", common_id=COMMON_001),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
-        notes="構成部＋F01＋T01。form_name は様式の正式名称を実物で要確認。",
+        notes="構成部＋F01＋T01。form_name は実物ZIPの申請書様式名称で確認済み。",
     ),
     # ------------------------------------------------------------------
     # 雇用保険 育児休業等給付（育児休業給付金・出生後休業支援給付金）申請
@@ -323,16 +324,16 @@ PROCEDURES: dict[str, Procedure] = {
             FormPart(
                 folder="4950008680231F01",
                 role="form",
-                form_name="育児休業給付金・出生後休業支援給付金支給申請書",
+                form_name="育児休業給付金／出生後休業支援給付金支給申請書",
                 data_id="495008680231802310",
                 common_id=COMMON_009,
                 builder="forms_kyufu.build_ikuji_xml",
             ),
             FormPart(folder="4950008680231T01", role="attachment", common_id=COMMON_001),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
-        notes="構成部＋F01＋T01。form_name は実物で要確認。",
+        notes="構成部＋F01＋T01。form_name は実物ZIPの申請書様式名称で確認済み。",
     ),
     # ------------------------------------------------------------------
     # 報酬月額算定基礎届（CSV添付方式）— 様式は総括票的なシェル＋CSV添付
