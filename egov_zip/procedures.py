@@ -322,6 +322,30 @@ PROCEDURES: dict[str, Procedure] = {
     # ------------------------------------------------------------------
     # 雇用保険 育児休業等給付（育児休業給付金・出生後休業支援給付金）申請
     # ------------------------------------------------------------------
+    "shozoku_sentaku": Procedure(
+        key="shozoku_sentaku",
+        name="健康保険・厚生年金保険被保険者所属選択・二以上事業所勤務届",
+        display_name="健康保険・厚生年金保険被保険者所属選択・二以上事業所勤務届／電子申請",
+        parts=(
+            FormPart(
+                folder="4950013505555000",
+                role="main",
+                form_name="健康保険・厚生年金保険被保険者所属選択・二以上事業所勤務届",
+                data_id="495013505555005230",
+                common_id=COMMON_001,
+                has_schema=True,
+                builder="forms_shozoku.build_shozoku_sentaku_xml",
+            ),
+        ),
+        implemented=True,
+        ids_verified=True,
+        notes=(
+            "2026-11-29 公式アプリから空様式ZIPを収集しIDを確認。"
+            "単記用とは別系統の様式（タグに P1_ なし・元号は数字コード"
+            "ではなく元号名・様式バージョン6）。"
+            "事業所ブロックは 1=選択事業所、2・3=非選択事業所。"
+        ),
+    ),
     "ikuji_kyugyo": Procedure(
         key="ikuji_kyugyo",
         name="雇用保険育児休業等給付（育児休業給付金・出生後休業支援給付金）申請",
