@@ -348,6 +348,7 @@ PROCEDURES: dict[str, Procedure] = {
     "santei": Procedure(
         key="santei",
         name="報酬月額算定基礎届（CSV添付方式）",
+        display_name="健康保険・厚生年金保険被保険者報酬月額算定基礎届／７０歳以上被用者算定基礎届（ＣＳＶファイル添付方式）（２０２６年１０月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950013521051000",
@@ -359,7 +360,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_nenkin_csv.build_santei_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         multi_person=True,
         notes="CSV添付方式。様式XMLは事業所情報＋届書数のシェルで、個人別データはCSV側。",
@@ -370,6 +371,7 @@ PROCEDURES: dict[str, Procedure] = {
     "gekkan_henko": Procedure(
         key="gekkan_henko",
         name="報酬月額変更届（CSV添付方式）",
+        display_name="健康保険・厚生年金保険被保険者報酬月額変更届／７０歳以上被用者月額変更届（ＣＳＶファイル添付方式）（２０２６年１０月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950013521052000",
@@ -381,7 +383,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_nenkin_csv.build_gekkan_henko_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         multi_person=True,
         notes="CSV添付方式。算定基礎届と共通テンプレート。",
@@ -392,6 +394,7 @@ PROCEDURES: dict[str, Procedure] = {
     "shoyo": Procedure(
         key="shoyo",
         name="賞与支払届（CSV添付方式）",
+        display_name="健康保険・厚生年金保険被保険者賞与支払届／７０歳以上被用者賞与支払届（ＣＳＶファイル添付方式）（２０２６年１０月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950013521053000",
@@ -403,7 +406,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_nenkin_csv.build_shoyo_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         multi_person=True,
         notes="CSV添付方式。算定基礎届と共通テンプレート。",
@@ -414,6 +417,7 @@ PROCEDURES: dict[str, Procedure] = {
     "hifuyosha": Procedure(
         key="hifuyosha",
         name="被扶養者（異動）届・第3号関係届（CSV添付方式）",
+        display_name="健康保険・厚生年金保険被扶養者（異動）届／国民年金第３号被保険者関係届（ＣＳＶファイル添付方式）（２０２６年１０月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950013521054000",
@@ -425,7 +429,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_nenkin_csv.build_hifuyosha_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         multi_person=True,
         notes="CSV添付方式。算定基礎届と共通テンプレート。",
