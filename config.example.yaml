@@ -18,6 +18,8 @@ company:
   insured_number_6: "000000"
   insured_number_cd: "0"
   # 法人番号（kousei.xml の その他>法人番号 に入る）
+  # アプリは実在する番号かどうかまで検証するため、ダミー値では
+  # 内容確認を通らない。実利用時は自社の法人番号を設定すること。
   corporate_number: "0000000000000"
 
 applicant:

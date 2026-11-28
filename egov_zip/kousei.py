@@ -19,6 +19,38 @@ KOUSEI_STYLESHEET = "999000000000000001.xsl"
 # 厚生労働省の受付行政機関ID
 RECEIVING_AGENCY_ID = "100495"
 
+_FW_DIGITS_TO_HW = str.maketrans("０１２３４５６７８９", "0123456789")
+_HW_TO_FW = str.maketrans("0123456789-", "０１２３４５６７８９－")
+
+
+def split_postal_code(value: str | None) -> tuple[str, str]:
+    """郵便番号を (前半3桁, 後半4桁) に分割する。
+
+    公式アプリは kousei.xml の郵便番号を先頭3桁＋残りで表示・検証する。
+    ハイフン付き（例: "100-0001"）のまま書くと、後半に '-' が漏れて
+    （例: "-0001"）文字種・文字数エラーになる。アプリ自身の書き出しでも
+    郵便番号はハイフンなし7桁であることを確認済み。
+    """
+    digits = (
+        str(value or "")
+        .translate(_FW_DIGITS_TO_HW)
+        .replace("-", "")
+        .replace("－", "")
+        .strip()
+    )
+    return digits[:3], digits[3:]
+
+
+def normalize_postal_code(value: str | None) -> str:
+    """郵便番号をハイフンなしの数字列（通常7桁）へ正規化する。"""
+    head, tail = split_postal_code(value)
+    return head + tail
+
+
+def to_fullwidth_address(value: str | None) -> str:
+    """住所を全角へ寄せる（半角の数字・ハイフンはアプリが受理しない）。"""
+    return str(value or "").translate(_HW_TO_FW)
+
 
 def _el(tag: str, value: str | None, indent: int) -> str:
     pad = "\t" * indent
@@ -38,8 +70,8 @@ def _person_block(tag: str, person: dict, indent: int) -> list[str]:
         ("法人団体名フリガナ", person.get("organization_kana", "")),
         ("部門名", person.get("department", "")),
         ("部門名フリガナ", person.get("department_kana", "")),
-        ("郵便番号", person.get("postal_code", "")),
-        ("住所", person.get("address", "")),
+        ("郵便番号", normalize_postal_code(person.get("postal_code", ""))),
+        ("住所", to_fullwidth_address(person.get("address", ""))),
         ("住所フリガナ", person.get("address_kana", "")),
         ("電話番号", person.get("phone", "")),
         ("FAX番号", person.get("fax", "")),

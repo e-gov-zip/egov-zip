@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from egov_zip.employees import load_employees  # noqa: E402
 from egov_zip.generate import generate_zip  # noqa: E402
+from egov_zip.kousei import build_kousei_xml, split_postal_code  # noqa: E402
 from egov_zip.privacy import (  # noqa: E402
     PERSONAL_FIELDS,
     assert_no_personal_data,
@@ -69,11 +70,16 @@ DUMMY_EMPLOYEE = {
     "birth_date": "1990-05-10",
     "hire_date": "2026-04-01",
     "acquisition_type": "2",
+    # 取得区分=2（再取得）では被保険者番号が必須。ダミー値を入れておく
+    "insured_number_4": "1234",
+    "insured_number_6": "123456",
+    "insured_number_cd": "1",
     "cause": "1",
     "wage_type": "1",
     "wage_monthly": "250",
     "employment_type": "1",
-    "occupation": "9",
+    # 職種は様式の選択肢コード（01〜11）の2桁で書く
+    "occupation": "09",
     "route": "1",
     "work_hours_h": "40",
     "work_hours_m": "00",
@@ -170,6 +176,27 @@ class GenerateTest(unittest.TestCase):
             )
 
 
+class KouseiFormatTest(unittest.TestCase):
+    """実アプリ往復テストで見つかった kousei.xml の形式欠陥の回帰テスト。"""
+
+    def test_postal_code_split_strips_hyphen(self):
+        # ハイフンが後半（zipCode2）に漏れると文字種・文字数エラーになる
+        self.assertEqual(split_postal_code("100-0001"), ("100", "0001"))
+        self.assertEqual(split_postal_code("1000001"), ("100", "0001"))
+        self.assertEqual(split_postal_code("１００－０００１"), ("100", "0001"))
+
+    def test_kousei_postal_code_has_no_hyphen(self):
+        xml = build_kousei_xml(PROCEDURES["shutoku"], DUMMY_CFG)
+        self.assertIn("<郵便番号>1000001</郵便番号>", xml)
+        self.assertNotIn("-0001", xml)
+
+    def test_kousei_address_uses_fullwidth(self):
+        xml = build_kousei_xml(PROCEDURES["shutoku"], DUMMY_CFG)
+        # 住所の数字・ハイフンは全角でないとアプリが受理しない
+        self.assertIn("東京都千代田区千代田１－１－１", xml)
+        self.assertNotIn("千代田1-1-1", xml)
+
+
 class EmployeesTest(unittest.TestCase):
     def test_load_example_csv(self):
         path = os.path.join(os.path.dirname(__file__), "..", "employees.example.csv")
@@ -177,6 +204,18 @@ class EmployeesTest(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]["name"], "山田　花子")
         self.assertEqual(rows[0]["birth_date"], "1990-05-10")
+
+    def test_example_csv_has_valid_occupation_and_insured_number(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "employees.example.csv")
+        rows = load_employees(path)
+        for row in rows:
+            # 職種は様式の選択肢コード（01〜11）の2桁
+            self.assertRegex(row["occupation"], r"^(0[1-9]|1[01])$")
+            # 取得区分=2（再取得）の行は被保険者番号が必須
+            if row["acquisition_type"] == "2":
+                self.assertRegex(row["insured_number_4"], r"^\d{4}$")
+                self.assertRegex(row["insured_number_6"], r"^\d{6}$")
+                self.assertRegex(row["insured_number_cd"], r"^\d$")
 
 
 class SetupTemplatesTest(unittest.TestCase):
