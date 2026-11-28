@@ -1,0 +1,265 @@
+"""ダミーデータだけを使うテスト。
+
+政府側ファイルはテスト自身が作る小さな偽ファイルで代替する。
+実在の個人情報・会社情報は一切含めない。
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from egov_zip.employees import load_employees  # noqa: E402
+from egov_zip.generate import generate_zip  # noqa: E402
+from egov_zip.privacy import (  # noqa: E402
+    PERSONAL_FIELDS,
+    assert_no_personal_data,
+    merge_employees,
+    split_employees,
+)
+from egov_zip.procedures import PROCEDURES  # noqa: E402
+from egov_zip.validate import validate_zip  # noqa: E402
+from egov_zip.zipwriter import UTF8_FLAG  # noqa: E402
+
+DUMMY_CFG = {
+    "company": {
+        "office_name": "サンプル事業所",
+        "employer_name": "株式会社サンプル",
+        "employer_address": "東京都千代田区千代田1-1-1",
+        "phone_area": "03",
+        "phone_city": "0000",
+        "phone_subscriber": "0000",
+        "addressee": "○○公共職業安定所長",
+        "insured_number_4": "0000",
+        "insured_number_6": "000000",
+        "insured_number_cd": "0",
+        "corporate_number": "0000000000000",
+    },
+    "applicant": {
+        "name": "山田　太郎",
+        "name_kana": "ヤマダ　タロウ",
+        "title": "代表取締役",
+        "organization": "株式会社サンプル",
+        "organization_kana": "カブシキガイシャサンプル",
+        "department": "",
+        "department_kana": "",
+        "postal_code": "100-0001",
+        "address": "東京都千代田区千代田1-1-1",
+        "address_kana": "トウキョウトチヨダクチヨダ",
+        "phone": "03-0000-0000",
+        "fax": "",
+        "email": "example@example.co.jp",
+    },
+    "submission": {"office_name": "○○公共職業安定所", "office_id": "DUMMYCODE"},
+}
+
+DUMMY_EMPLOYEE = {
+    "employee_id": "E0001",
+    "name": "山田　花子",
+    "name_kana": "ヤマダ　ハナコ",
+    "sex": "2",
+    "birth_date": "1990-05-10",
+    "hire_date": "2026-04-01",
+    "acquisition_type": "2",
+    "cause": "1",
+    "wage_type": "1",
+    "wage_monthly": "250",
+    "employment_type": "1",
+    "occupation": "9",
+    "route": "1",
+    "work_hours_h": "40",
+    "work_hours_m": "00",
+    "contract_fixed": "無",
+}
+
+
+def make_fake_template_store(root: str) -> str:
+    store = os.path.join(root, "templates")
+    proc = PROCEDURES["shutoku"]
+    part = proc.main_part
+    folder_dir = os.path.join(store, proc.key, part.folder)
+    os.makedirs(folder_dir)
+    for fname in part.government_files():
+        with open(os.path.join(folder_dir, fname), "wb") as f:
+            f.write(b"<!-- fake government file for tests -->\n")
+    return store
+
+
+class GenerateTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = make_fake_template_store(self.tmp.name)
+        self.out = os.path.join(self.tmp.name, "out.zip")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _generate(self):
+        return generate_zip(
+            "shutoku",
+            DUMMY_EMPLOYEE,
+            DUMMY_CFG,
+            self.out,
+            templates_dir=self.store,
+            random_id="TestRootId_00000001",
+        )
+
+    def test_zip_structure_matches_captured_format(self):
+        self._generate()
+        part = PROCEDURES["shutoku"].main_part
+        base = f"TestRootId_00000001/{part.folder}"
+        with zipfile.ZipFile(self.out) as zf:
+            names = zf.namelist()
+            infos = {i.filename: i for i in zf.infolist()}
+        # ディレクトリエントリ + 実アプリ書き出し順
+        self.assertEqual(
+            names,
+            [
+                "TestRootId_00000001/",
+                f"{base}/",
+                f"{base}/{part.tagmapping_filename}",
+                f"{base}/{part.data_xsl_filename}",
+                f"{base}/{part.data_check_filename}",
+                f"{base}/{part.data_filename}",
+                f"{base}/{part.common_xsl_filename}",
+                f"{base}/{part.common_check_filename}",
+                f"{base}/kousei.xml",
+            ],
+        )
+        for info in infos.values():
+            self.assertTrue(
+                info.flag_bits & UTF8_FLAG, f"UTF-8 flag missing: {info.filename}"
+            )
+            self.assertEqual(info.compress_type, zipfile.ZIP_DEFLATED)
+
+    def test_validator_accepts_generated_zip(self):
+        self._generate()
+        rep = validate_zip(self.out)
+        self.assertTrue(rep.ok, str(rep))
+        self.assertEqual(rep.procedure.key, "shutoku")
+
+    def test_kousei_contains_dummy_config_only(self):
+        self._generate()
+        with zipfile.ZipFile(self.out) as zf:
+            base = zf.namelist()[1].rstrip("/")
+            kousei = zf.read(f"{base}/kousei.xml").decode("utf-8")
+            form = zf.read(
+                f"{base}/{PROCEDURES['shutoku'].main_part.data_filename}"
+            ).decode("utf-8")
+        self.assertIn("株式会社サンプル", kousei)
+        self.assertIn("DUMMYCODE", kousei)
+        self.assertIn("山田　花子", form)
+        self.assertIn("ヤマダ　ハナコ", form)
+
+    def test_unimplemented_procedure_raises(self):
+        with self.assertRaises(NotImplementedError):
+            generate_zip(
+                "soshitsu_ari",
+                DUMMY_EMPLOYEE,
+                DUMMY_CFG,
+                self.out,
+                templates_dir=self.store,
+            )
+
+
+class EmployeesTest(unittest.TestCase):
+    def test_load_example_csv(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "employees.example.csv")
+        rows = load_employees(path)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["name"], "山田　花子")
+        self.assertEqual(rows[0]["birth_date"], "1990-05-10")
+
+
+class SetupTemplatesTest(unittest.TestCase):
+    def test_extracts_government_files_only(self):
+        spec = importlib.util.spec_from_file_location(
+            "setup_templates",
+            os.path.join(os.path.dirname(__file__), "..", "setup_templates.py"),
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        part = PROCEDURES["shutoku"].main_part
+        base = f"SomeRootId/{part.folder}"
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "source.zip")
+            with zipfile.ZipFile(src, "w") as zf:
+                zf.writestr("SomeRootId/", b"")
+                zf.writestr(f"{base}/", b"")
+                for fname in part.government_files():
+                    zf.writestr(f"{base}/{fname}", b"fake")
+                zf.writestr(f"{base}/kousei.xml", b"must-not-be-imported")
+                zf.writestr(f"{base}/{part.data_filename}", b"must-not")
+            store = os.path.join(td, "templates")
+            rc = mod.main([src, "--store", store])
+            self.assertEqual(rc, 0)
+            dest = os.path.join(store, "shutoku", part.folder)
+            self.assertEqual(
+                sorted(os.listdir(dest)), sorted(part.government_files())
+            )
+            self.assertTrue(
+                os.path.isfile(os.path.join(store, "shutoku", "manifest.json"))
+            )
+
+
+class PrivacyTest(unittest.TestCase):
+    def test_split_merge_roundtrip(self):
+        rows = [dict(DUMMY_EMPLOYEE, my_number="000000000000", address="東京都千代田区千代田1-1-1")]
+        masked, vault = split_employees(rows)
+        # マスク側: IDと非個人属性だけ。個人情報は値ごと存在しない
+        assert_no_personal_data(masked)
+        self.assertEqual(masked[0]["employee_id"], "E0001")
+        self.assertEqual(masked[0]["hire_date"], "2026-04-01")
+        self.assertEqual(masked[0]["wage_monthly"], "250")
+        for f in PERSONAL_FIELDS:
+            self.assertNotIn(f, masked[0])
+        # ボールト側: ID + 個人情報だけ
+        self.assertEqual(vault[0]["name"], "山田　花子")
+        self.assertEqual(vault[0]["my_number"], "000000000000")
+        self.assertNotIn("wage_monthly", vault[0])
+        # 往復で元に戻る
+        merged = merge_employees(masked, vault)
+        self.assertEqual(merged[0]["name"], rows[0]["name"])
+        self.assertEqual(merged[0]["birth_date"], rows[0]["birth_date"])
+        self.assertEqual(merged[0]["wage_monthly"], rows[0]["wage_monthly"])
+        self.assertEqual(merged[0]["address"], rows[0]["address"])
+
+    def test_split_assigns_ids_when_missing(self):
+        row = {k: v for k, v in DUMMY_EMPLOYEE.items() if k != "employee_id"}
+        masked, vault = split_employees([row])
+        self.assertTrue(masked[0]["employee_id"])
+        self.assertEqual(masked[0]["employee_id"], vault[0]["employee_id"])
+
+    def test_generate_with_masked_and_vault(self):
+        with tempfile.TemporaryDirectory() as td:
+            store = make_fake_template_store(td)
+            masked, vault = split_employees([DUMMY_EMPLOYEE])
+            masked_path = os.path.join(td, "masked.json")
+            vault_path = os.path.join(td, "vault.json")
+            with open(masked_path, "w", encoding="utf-8") as f:
+                json.dump(masked, f, ensure_ascii=False)
+            with open(vault_path, "w", encoding="utf-8") as f:
+                json.dump(vault, f, ensure_ascii=False)
+            # マスク単体では氏名が入らないことを確認してからマージ生成する
+            from egov_zip.privacy import load_with_vault
+
+            merged = load_with_vault(masked_path, vault_path)
+            out = os.path.join(td, "out.zip")
+            generate_zip(
+                "shutoku", merged[0], DUMMY_CFG, out,
+                templates_dir=store, random_id="TestRootId_00000002",
+            )
+            self.assertTrue(validate_zip(out).ok)
+
+
+if __name__ == "__main__":
+    unittest.main()

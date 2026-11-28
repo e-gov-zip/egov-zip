@@ -1,0 +1,23 @@
+# 政府側ファイル（利用者が自分の申請データZIPから取り込むもの）
+templates/*
+!templates/.gitkeep
+
+# 実設定・実データ・生成物
+config.yaml
+employees.csv
+employees_*.csv
+employees_*.json
+*vault*.csv
+*vault*.json
+*masked*.csv
+*masked*.json
+output/
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+dist/
+*.egg-info/

@@ -1,0 +1,95 @@
+"""従業員データの読み込み（CSV / JSON）。
+
+CSVの見出しは日本語・英語どちらでもよい。内部では英語キーに正規化する。
+個人番号（マイナンバー）は任意項目で、画面表示やログには出さない前提で
+そのまま様式XMLへ渡すだけに留める。
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+
+HEADER_MAP = {
+    "従業員ID": "employee_id",
+    "社員番号": "employee_id",
+    "従業員番号": "employee_id",
+    "ID": "employee_id",
+    "住所": "address",
+    "郵便番号": "postal_code",
+    "電話番号": "phone",
+    "メールアドレス": "email",
+    "氏名": "name",
+    "氏名フリガナ": "name_kana",
+    "被保険者氏名": "name",
+    "被保険者氏名フリガナ": "name_kana",
+    "性別": "sex",
+    "生年月日": "birth_date",
+    "個人番号": "my_number",
+    "被保険者番号4桁": "insured_number_4",
+    "被保険者番号6桁": "insured_number_6",
+    "被保険者番号CD": "insured_number_cd",
+    "取得区分": "acquisition_type",
+    "資格取得年月日": "hire_date",
+    "雇入れ年月日": "hire_date",
+    "被保険者となったことの原因": "cause",
+    "賃金支払態様": "wage_type",
+    "支払の態様": "wage_type",
+    "賃金月額": "wage_monthly",
+    "雇用形態": "employment_type",
+    "職種": "occupation",
+    "就職経路": "route",
+    "所定労働時間_時間": "work_hours_h",
+    "所定労働時間_分": "work_hours_m",
+    "一週間の所定労働時間_時間": "work_hours_h",
+    "一週間の所定労働時間_分": "work_hours_m",
+    "契約期間の定め": "contract_fixed",
+    "契約期間開始": "contract_start",
+    "契約期間終了": "contract_end",
+    "契約更新条項有無": "contract_renewal",
+    "備考": "remarks",
+    "被保険者氏名ローマ字": "name_romaji",
+    "在留カード番号": "residence_card_number",
+    "在留期間": "residence_expiry",
+    "国籍_地域": "nationality",
+    "在留資格": "residence_status",
+    "資格外活動許可の有無": "qualified_activity",
+    "派遣_請負就労区分": "dispatch_type",
+}
+
+
+def normalize_employee(row: dict) -> dict:
+    """日本語/英語どちらのキーでも受け取り、英語キーに正規化する。"""
+    out: dict[str, str] = {}
+    for k, v in row.items():
+        if k is None:
+            continue
+        key = HEADER_MAP.get(str(k).strip(), str(k).strip())
+        out[key] = "" if v is None else str(v).strip()
+    return out
+
+
+def load_employees_csv(path: str) -> list[dict]:
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        return [normalize_employee(r) for r in reader if any((v or "").strip() for v in r.values())]
+
+
+def load_employees_json_text(text: str) -> list[dict]:
+    data = json.loads(text)
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        raise ValueError("従業員JSONは配列（またはオブジェクト1件）で指定してください")
+    return [normalize_employee(r) for r in data]
+
+
+def load_employees_json(path: str) -> list[dict]:
+    with open(path, encoding="utf-8") as f:
+        return load_employees_json_text(f.read())
+
+
+def load_employees(path: str) -> list[dict]:
+    if str(path).lower().endswith(".json"):
+        return load_employees_json(path)
+    return load_employees_csv(path)

@@ -1,0 +1,50 @@
+# egov-zip 設定ファイルのサンプル（全てダミー値）。
+# このファイルを config.yaml にコピーして、自社の情報に書き換えて使う。
+# config.yaml は .gitignore で除外されるので、実情報を書いてよい。
+
+company:
+  # 様式XMLの「事業所名称」欄
+  office_name: "サンプル事業所"
+  # 様式XMLの事業主欄
+  employer_name: "株式会社サンプル"
+  employer_address: "東京都千代田区千代田1-1-1"
+  phone_area: "03"
+  phone_city: "0000"
+  phone_subscriber: "0000"
+  # 様式XMLの「あて先」欄（管轄の公共職業安定所長など）
+  addressee: "○○公共職業安定所長"
+  # 雇用保険の事業所番号
+  insured_number_4: "0000"
+  insured_number_6: "000000"
+  insured_number_cd: "0"
+  # 法人番号（kousei.xml の その他>法人番号 に入る）
+  corporate_number: "0000000000000"
+
+applicant:
+  # kousei.xml の申請者情報。会社の基本情報（GビズIDに登録した内容）と揃える。
+  name: "山田　太郎"
+  name_kana: "ヤマダ　タロウ"
+  title: "代表取締役"
+  organization: "株式会社サンプル"
+  organization_kana: "カブシキガイシャサンプル"
+  department: ""
+  department_kana: ""
+  postal_code: "100-0001"
+  address: "東京都千代田区千代田1-1-1"
+  address_kana: "トウキョウトチヨダクチヨダ"
+  phone: "03-0000-0000"
+  fax: ""
+  email: "example@example.co.jp"
+
+# 連絡先情報（申請者と別の連絡先を使う場合のみ。省略時は applicant と同じ）
+# contact:
+#   name: ""
+#   ...
+
+submission:
+  # 提出先（管轄の公共職業安定所）。識別子は e-Gov Developer の
+  # 「手続情報一覧／提出先一覧」または自社の過去の申請データで確認する。
+  # 未設定 (DUMMYCODE) のままでも読込はできるが、アプリ側で提出先の
+  # 選び直しが必要になる。
+  office_name: "○○公共職業安定所"
+  office_id: "DUMMYCODE"

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "egov-zip"
+version = "0.1.0"
+description = "e-Gov 電子申請「申請データ」ZIPの生成・検証ツール（雇用保険 取得届ほか）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "egov-zip contributors" }]
+keywords = ["e-gov", "雇用保険", "電子申請", "申請データ", "mcp"]
+dependencies = []
+
+[project.scripts]
+egov-zip = "egov_zip.cli:main"
+
+[tool.setuptools]
+packages = ["egov_zip"]

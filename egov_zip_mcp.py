@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""egov-zip MCP サーバー（stdio / 依存ライブラリなし）。
+
+MCP (Model Context Protocol) の JSON-RPC over stdio を最小実装し、
+AIエージェントから egov_zip の機能をツールとして呼べるようにする。
+公式 `mcp` SDK は使わず標準ライブラリだけで動くため、どの環境でも
+そのまま起動できる。
+
+起動:
+    python egov_zip_mcp.py [--templates templates]
+
+公開ツール:
+    list_procedures  対応手続きの一覧（実装状況つき）
+    generate_zip     申請データZIPの生成
+    validate_zip     申請データZIPの検証
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from egov_zip.config import load_config  # noqa: E402
+from egov_zip.employees import normalize_employee  # noqa: E402
+from egov_zip.generate import generate_zip as _generate  # noqa: E402
+from egov_zip.procedures import PROCEDURES  # noqa: E402
+from egov_zip.validate import validate_zip as _validate  # noqa: E402
+
+PROTOCOL_VERSION = "2024-11-05"
+SERVER_INFO = {"name": "egov-zip", "version": "0.1.0"}
+
+TOOLS = [
+    {
+        "name": "list_procedures",
+        "description": "生成・検証に対応する手続きの一覧を返す（実装状況つき）。",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "generate_zip",
+        "description": (
+            "従業員データ（JSON配列）と会社設定ファイルから、e-Gov公式アプリの"
+            "「作成済みの申請書を読込」で読み込める申請データZIPを生成する。"
+            "従業員は1件だけ指定すること（単票形式）。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "procedure": {
+                    "type": "string",
+                    "description": "手続きキー（list_procedures で確認。例: shutoku）",
+                },
+                "employees": {
+                    "type": "array",
+                    "description": "従業員オブジェクトの配列（1件）。キーは英語キー（name, name_kana, sex, birth_date, hire_date, ...）または日本語見出し",
+                    "items": {"type": "object"},
+                },
+                "company_config_path": {
+                    "type": "string",
+                    "description": "会社設定ファイル (YAML) のパス",
+                },
+                "output_path": {
+                    "type": "string",
+                    "description": "出力ZIPのパス",
+                },
+                "templates_dir": {
+                    "type": "string",
+                    "description": "テンプレートストアの場所（省略時 templates）",
+                },
+                "filing_date": {
+                    "type": "string",
+                    "description": "届出年月日 YYYY-MM-DD（省略時は今日）",
+                },
+            },
+            "required": ["procedure", "employees", "company_config_path", "output_path"],
+        },
+    },
+    {
+        "name": "mask_employees",
+        "description": (
+            "プライバシーモード用: 従業員データを、AI共有用のマスク済みデータ"
+            "（従業員ID + 非個人属性のみ）と、ローカル専用のボールト"
+            "（従業員ID -> 氏名・生年月日・個人番号などの個人情報）に分割する。"
+            "ボールトは利用者のローカル環境から外へ出してはいけない。"
+            "個人情報フィールドの定義は egov_zip.privacy.PERSONAL_FIELDS を参照。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "employees": {
+                    "type": "array",
+                    "description": "従業員オブジェクトの配列",
+                    "items": {"type": "object"},
+                }
+            },
+            "required": ["employees"],
+        },
+    },
+    {
+        "name": "merge_employees",
+        "description": (
+            "プライバシーモード用: マスク済みデータとボールトを従業員IDで"
+            "マージし、完全な従業員データに戻す。生成直前にローカルでのみ使うこと。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "masked": {"type": "array", "items": {"type": "object"}},
+                "vault": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["masked", "vault"],
+        },
+    },
+    {
+        "name": "validate_zip",
+        "description": "申請データZIPの構造・必須ファイル・kousei.xml を検証し、問題点の一覧を返す。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "zip_path": {"type": "string", "description": "検証するZIPのパス"}
+            },
+            "required": ["zip_path"],
+        },
+    },
+]
+
+
+def tool_list_procedures(_args: dict) -> str:
+    rows = []
+    for p in PROCEDURES.values():
+        rows.append(
+            {
+                "key": p.key,
+                "name": p.name,
+                "implemented": p.implemented,
+                "ids_verified": p.ids_verified,
+                "folders": p.folders,
+                "notes": p.notes,
+            }
+        )
+    return json.dumps(rows, ensure_ascii=False, indent=2)
+
+
+def tool_generate_zip(args: dict) -> str:
+    employees = args.get("employees") or []
+    if len(employees) != 1:
+        raise ValueError("employees は1件だけ指定してください（単票形式のため）")
+    emp = normalize_employee(employees[0])
+    cfg = load_config(args["company_config_path"])
+    filing = (
+        datetime.date.fromisoformat(args["filing_date"])
+        if args.get("filing_date")
+        else None
+    )
+    out = _generate(
+        args["procedure"],
+        emp,
+        cfg,
+        args["output_path"],
+        templates_dir=args.get("templates_dir", "templates"),
+        filing_date=filing,
+    )
+    rep = _validate(out)
+    return json.dumps(
+        {"output_path": out, "validation_ok": rep.ok, "validation": str(rep)},
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+def tool_mask_employees(args: dict) -> str:
+    from egov_zip.privacy import assert_no_personal_data, split_employees
+
+    masked, vault = split_employees(args.get("employees") or [])
+    assert_no_personal_data(masked)
+    return json.dumps(
+        {"masked": masked, "vault": vault},
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+def tool_merge_employees(args: dict) -> str:
+    from egov_zip.privacy import merge_employees
+
+    merged = merge_employees(args.get("masked") or [], args.get("vault") or [])
+    return json.dumps(merged, ensure_ascii=False, indent=2)
+
+
+def tool_validate_zip(args: dict) -> str:
+    rep = _validate(args["zip_path"])
+    return json.dumps(
+        {
+            "ok": rep.ok,
+            "procedure": rep.procedure.key if rep.procedure else None,
+            "errors": rep.errors,
+            "warnings": rep.warnings,
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+TOOL_FUNCS = {
+    "list_procedures": tool_list_procedures,
+    "generate_zip": tool_generate_zip,
+    "validate_zip": tool_validate_zip,
+    "mask_employees": tool_mask_employees,
+    "merge_employees": tool_merge_employees,
+}
+
+
+def handle(msg: dict) -> dict | None:
+    method = msg.get("method", "")
+    mid = msg.get("id")
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": mid,
+            "result": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {"tools": {}},
+                "serverInfo": SERVER_INFO,
+            },
+        }
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": mid, "result": {}}
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}}
+    if method == "tools/call":
+        params = msg.get("params") or {}
+        name = params.get("name", "")
+        fn = TOOL_FUNCS.get(name)
+        if fn is None:
+            return {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "result": {
+                    "content": [{"type": "text", "text": f"未知のツールです: {name}"}],
+                    "isError": True,
+                },
+            }
+        try:
+            text = fn(params.get("arguments") or {})
+            return {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "result": {"content": [{"type": "text", "text": text}]},
+            }
+        except Exception as e:  # noqa: BLE001
+            return {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "result": {
+                    "content": [{"type": "text", "text": f"{type(e).__name__}: {e}"}],
+                    "isError": True,
+                },
+            }
+    if mid is None:
+        return None  # notification
+    return {
+        "jsonrpc": "2.0",
+        "id": mid,
+        "error": {"code": -32601, "message": f"未対応のメソッドです: {method}"},
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="egov-zip MCP サーバー (stdio)")
+    ap.add_argument("--templates", default="templates")
+    args = ap.parse_args()
+    # --templates は既定値として環境変数経由で参照する（将来拡張用）
+    os.environ.setdefault("EGOV_ZIP_TEMPLATES", args.templates)
+
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        resp = handle(msg)
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
