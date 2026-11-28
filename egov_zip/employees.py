@@ -55,6 +55,23 @@ HEADER_MAP = {
     "在留資格": "residence_status",
     "資格外活動許可の有無": "qualified_activity",
     "派遣_請負就労区分": "dispatch_type",
+    # 健康保険・厚生年金保険（単記用）向け
+    "資格喪失年月日": "loss_date",
+    "喪失年月日": "loss_date",
+    "喪失原因": "loss_cause",
+    "退職年月日": "retirement_date",
+    "死亡年月日": "death_date",
+    "被保険者整理番号": "insured_sort_number",
+    "基礎年金番号": "basic_pension_number",
+    "種別": "kenpo_type",
+    "健保取得区分": "kenpo_acquisition_type",
+    "報酬月額_通貨": "remuneration_currency",
+    "報酬月額通貨": "remuneration_currency",
+    "報酬月額_現物": "remuneration_in_kind",
+    "報酬月額現物": "remuneration_in_kind",
+    "報酬月額合計額": "remuneration_total",
+    "報酬月額合計": "remuneration_total",
+    "報酬月額": "remuneration_monthly",
 }
 
 

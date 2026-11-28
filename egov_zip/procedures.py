@@ -251,6 +251,7 @@ PROCEDURES: dict[str, Procedure] = {
     "kenpo_shutoku": Procedure(
         key="kenpo_shutoku",
         name="健康保険・厚生年金保険被保険者資格取得届（単記用）",
+        display_name="健康保険・厚生年金保険被保険者資格取得届（単記用）（２０２６年１０月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950013521044000",
@@ -262,7 +263,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_kenpo.build_kenpo_shutoku_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         notes="単一フォルダ構成（様式＋kousei.xml が同一フォルダ）。2026年10月以降手続き。",
     ),
@@ -272,6 +273,7 @@ PROCEDURES: dict[str, Procedure] = {
     "kenpo_sousitsu": Procedure(
         key="kenpo_sousitsu",
         name="健康保険・厚生年金保険被保険者資格喪失届（単記用）",
+        display_name="健康保険・厚生年金保険被保険者資格喪失届（単記用）（２０２６年１０月以降手続き）／電子申請",
         parts=(
             FormPart(
                 folder="4950013521047000",
@@ -283,7 +285,7 @@ PROCEDURES: dict[str, Procedure] = {
                 builder="forms_kenpo.build_kenpo_sousitsu_xml",
             ),
         ),
-        implemented=False,
+        implemented=True,
         ids_verified=True,
         notes="単一フォルダ構成。2026年10月以降手続き。",
     ),
