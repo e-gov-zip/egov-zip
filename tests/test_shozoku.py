@@ -124,6 +124,13 @@ def test_shozoku_generate_and_validate(tmp_path):
 
     with zipfile.ZipFile(out) as zf:
         xml = _form_xml(zf)
+        kousei_names = [n for n in zf.namelist() if n.endswith("/kousei.xml")]
+        assert len(kousei_names) == 1
+        kousei = zf.read(kousei_names[0]).decode("utf-8")
+    # kousei の申請書様式バージョンは様式バージョン "6" のゼロ埋め4桁
+    # （"0001" のままだとアプリが「様式バージョンが最新ではありません」
+    # で読込を拒否する。2026-11-29 実アプリ往復で確認）
+    assert "<申請書様式バージョン>0006</申請書様式バージョン>" in kousei
     # 被保険者（元号はコードではなく元号名そのもの）
     assert "<被保険者氏名x漢字氏名>山田花子</被保険者氏名x漢字氏名>" in xml
     assert "<被保険者氏名xカナ氏名>ヤマダハナコ</被保険者氏名xカナ氏名>" in xml

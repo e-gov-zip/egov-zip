@@ -197,7 +197,7 @@ def build_kousei_xml(
     # --- 申請書属性情報 ---
     lines.append("\t\t<申請書属性情報>")
     lines.append(_el("申請書様式ID", part.data_id or "", 3))
-    lines.append(_el("申請書様式バージョン", "0001", 3))
+    lines.append(_el("申請書様式バージョン", part.form_version.zfill(4), 3))
     lines.append(_el("申請書様式名称", part.form_name, 3))
     lines.append(_el("申請書ファイル名称", part.data_filename or "", 3))
     lines.append("\t\t</申請書属性情報>")
@@ -331,7 +331,7 @@ def build_part_kousei_xml(procedure: Procedure, part, cfg: dict) -> str:
     if part.data_id:
         lines.append("\t\t<申請書属性情報>")
         lines.append(_el("申請書様式ID", part.data_id, 3))
-        lines.append(_el("申請書様式バージョン", "0001", 3))
+        lines.append(_el("申請書様式バージョン", part.form_version.zfill(4), 3))
         lines.append(_el("申請書様式名称", part.form_name, 3))
         lines.append(_el("申請書ファイル名称", part.data_filename or "", 3))
         lines.append("\t\t</申請書属性情報>")

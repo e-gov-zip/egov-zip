@@ -26,6 +26,7 @@ class FormPart:
     role: str  # "main" | "kousei" | "form" | "attachment"
     form_name: str = ""  # kousei.xml の申請書様式名称に使う表示名
     data_id: str | None = None  # 様式データXMLのID（無ければ None）
+    form_version: str = "1"  # 様式バージョン（様式XMLの表記そのまま）
     common_id: str = COMMON_001
     has_schema: bool = False  # 年金系: {data_id}schema.xsd を同梱する
     # このフォルダの様式XMLビルダー（"forms_x.build_..." 形式のドットパス、
@@ -332,6 +333,7 @@ PROCEDURES: dict[str, Procedure] = {
                 role="main",
                 form_name="健康保険・厚生年金保険被保険者所属選択・二以上事業所勤務届",
                 data_id="495013505555005230",
+                form_version="6",
                 common_id=COMMON_001,
                 has_schema=True,
                 builder="forms_shozoku.build_shozoku_sentaku_xml",
