@@ -29,8 +29,20 @@ def _cmd_list(_args) -> int:
     return 0
 
 
+def _attachments_from_args(args) -> list[dict]:
+    files = getattr(args, "attach", None) or []
+    names = getattr(args, "attach_name", None) or []
+    if len(files) != len(names):
+        raise SystemExit(
+            "--attach と --attach-name は同数をペアで指定してください"
+            f"（--attach {len(files)} 件 / --attach-name {len(names)} 件）"
+        )
+    return [{"path": f, "name": n} for f, n in zip(files, names)]
+
+
 def _cmd_generate(args) -> int:
     cfg = load_config(args.config)
+    attachments = _attachments_from_args(args)
     # プライバシーモード: マスク済みファイル + ローカルボールトを
     # 生成直前にこのマシン上でのみマージする（docs/privacy.md 参照）
     employees = load_with_vault(args.employees, getattr(args, "vault", None))
@@ -56,8 +68,9 @@ def _cmd_generate(args) -> int:
                 out_path,
                 templates_dir=args.templates,
                 filing_date=filing,
+                attachments=attachments,
             )
-        except (NotImplementedError, TemplateStoreError) as e:
+        except (NotImplementedError, TemplateStoreError, ValueError, FileNotFoundError) as e:
             print(str(e), file=sys.stderr)
             return 1
         print(f"生成しました: {out}")
@@ -78,9 +91,10 @@ def _cmd_generate(args) -> int:
                     out_path,
                     templates_dir=args.templates,
                     filing_date=filing,
+                    attachments=attachments,
                 )
             )
-        except (NotImplementedError, TemplateStoreError) as e:
+        except (NotImplementedError, TemplateStoreError, ValueError, FileNotFoundError) as e:
             print(str(e), file=sys.stderr)
             return 1
     for o in outputs:
@@ -130,6 +144,20 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="プライバシーモード用ボールトファイル。--employees にマスク済み"
         "ファイルを指定したとき、生成直前にローカルでマージする",
+    )
+    g.add_argument(
+        "--attach",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="添付書類のファイル（複数指定可）。--attach-name と同数をペアで指定",
+    )
+    g.add_argument(
+        "--attach-name",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="添付書類の書類名（例: 賃金台帳）。--attach と同数をペアで指定",
     )
     g.set_defaults(func=_cmd_generate)
 

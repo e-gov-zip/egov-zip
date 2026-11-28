@@ -94,6 +94,25 @@ python -m egov_zip validate output/生成されたファイル.zip
 「作成済みの申請書を読込」から読み込んでください。
 内容を確認し、問題なければそのまま提出できます（提出は利用者の操作です）。
 
+### 添付書類（賃金台帳・退職願など）の同梱
+
+`--attach ファイル --attach-name 書類名` をペアで繰り返し指定すると、
+添付書類を申請データZIPに同梱でき、読み込み時に公式アプリの
+添付書類欄へ復元されます（MCP の `generate_zip` では `attachments`
+パラメータ）。
+
+```bash
+python -m egov_zip generate --procedure soshitsu_ari \
+  --employees employees.csv --config config.yaml --out output/ \
+  --attach 賃金台帳.pdf --attach-name 賃金台帳 \
+  --attach 退職願.pdf --attach-name 退職願
+```
+
+同梱形式（実機検証済み）: 添付ファイル本体は本体 kousei.xml と
+同じフォルダに置き、本体 kousei.xml の構成情報内（提出先情報の直後）に
+添付書類属性情報ブロックを置きます。対応拡張子は
+pdf / doc / docx / jpg / jtd / xls / xlsx です。
+
 ### サンプルデータで検証する場合の注意（法人番号）
 
 公式アプリは法人番号を、チェックデジットの計算だけでなく

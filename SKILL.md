@@ -35,6 +35,9 @@ python -m egov_zip validate output/<生成ファイル>.zip
 ```
 
 - 生成は従業員1名につきZIP 1つ（単票形式）。
+- 添付書類（賃金台帳・退職願など）がある場合は
+  `--attach ファイル --attach-name 書類名` をペアで繰り返し指定すると
+  同梱され、読み込み時にアプリの添付書類欄へ復元される。
 - `validate` が OK でないZIPを利用者に渡さない。エラー内容を直して再生成する。
 - 生成後は「公式アプリのマイページ『作成済みの申請書を読込』で読み込み、
   内容を確認して提出してください」と利用者に伝える。
@@ -45,7 +48,8 @@ MCPサーバー `egov_zip_mcp.py`（stdio、依存なし）が使える環境で
 
 1. `list_procedures` で実装状況を確認する
 2. `generate_zip`（procedure / employees はJSON配列で1件 /
-   company_config_path / output_path）を呼ぶ。戻り値には検証結果も含まれる
+   company_config_path / output_path）を呼ぶ。戻り値には検証結果も含まれる。
+   添付書類がある場合は `attachments`（file_path と書類名 name の配列）も渡す
 3. 必要に応じ `validate_zip` で再検証する
 
 ## プライバシーモード（個人情報を扱うときの原則）

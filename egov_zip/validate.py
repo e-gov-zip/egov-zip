@@ -170,6 +170,46 @@ def validate_zip(path: str) -> Report:
             "提出先識別子が未設定（DUMMYCODE/空）です。設定ファイルで管轄の提出先を指定してください"
         )
 
+    # --- 添付書類（本体 kousei.xml のマニフェスト ⇔ 同フォルダのファイル） ---
+    # 読込で復元される形式は「本体 kousei.xml の構成情報に
+    # 添付書類属性情報があり、ファイル本体が同じフォルダにある」ものだけ。
+    from .attachments import ALLOWED_EXTENSIONS
+
+    manifest_files: list[str] = []
+    for block in kroot.findall(".//添付書類属性情報"):
+        fn_el = block.find("添付書類ファイル名称")
+        if fn_el is not None and (fn_el.text or "").strip():
+            manifest_files.append((fn_el.text or "").strip())
+    for fn in manifest_files:
+        if f"{root}/{kousei_folder}/{fn}" not in name_set:
+            rep.errors.append(
+                f"添付書類のマニフェストはあるがファイル本体がありません: {kousei_folder}/{fn}"
+            )
+    kprefix = f"{root}/{kousei_folder}/"
+    for n in names:
+        if n.startswith(kprefix) and n.count("/") == 2:
+            base = n[len(kprefix):]
+            ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
+            if ext in ALLOWED_EXTENSIONS and base not in manifest_files:
+                rep.warnings.append(
+                    f"添付ファイルにマニフェストがありません（読込で復元されません）: {kousei_folder}/{base}"
+                )
+    for part in proc.parts:
+        if part.folder == kousei_holder.folder:
+            continue
+        pprefix = f"{root}/{part.folder}/kousei"
+        for n in names:
+            if n.startswith(pprefix) and n.endswith(".xml"):
+                try:
+                    proot2 = _parse_xml(zf.read(n))
+                except Exception:  # noqa: BLE001
+                    continue
+                if proot2.find(".//添付書類属性情報") is not None:
+                    rep.warnings.append(
+                        f"{part.folder} 側の kousei に添付書類属性情報がありますが、"
+                        "読込では復元されません（本体 kousei.xml 側に置いてください）"
+                    )
+
     # --- 様式データXML（data_id を持つ全パート） ---
     for part in proc.parts:
         if not part.data_filename:

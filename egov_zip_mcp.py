@@ -75,6 +75,27 @@ TOOLS = [
                     "type": "string",
                     "description": "届出年月日 YYYY-MM-DD（省略時は今日）",
                 },
+                "attachments": {
+                    "type": "array",
+                    "description": (
+                        "添付書類（賃金台帳・退職願など）。file_path はこのマシン上の"
+                        "ファイルパス、name は書類名（例: 賃金台帳）。"
+                        "本体 kousei.xml と同じフォルダに同梱され、公式アプリの"
+                        "読込で添付書類として復元される。対応拡張子: pdf/doc/docx/jpg/jtd/xls/xlsx"
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "file_path": {"type": "string"},
+                            "name": {"type": "string"},
+                            "submit": {
+                                "type": "boolean",
+                                "description": "提出チェック（省略時 true）",
+                            },
+                        },
+                        "required": ["file_path", "name"],
+                    },
+                },
             },
             "required": ["procedure", "employees", "company_config_path", "output_path"],
         },
@@ -156,6 +177,14 @@ def tool_generate_zip(args: dict) -> str:
         if args.get("filing_date")
         else None
     )
+    attachments = [
+        {
+            "path": a["file_path"],
+            "name": a["name"],
+            "submit": a.get("submit", True),
+        }
+        for a in (args.get("attachments") or [])
+    ]
     out = _generate(
         args["procedure"],
         emp,
@@ -163,6 +192,7 @@ def tool_generate_zip(args: dict) -> str:
         args["output_path"],
         templates_dir=args.get("templates_dir", "templates"),
         filing_date=filing,
+        attachments=attachments,
     )
     rep = _validate(out)
     return json.dumps(

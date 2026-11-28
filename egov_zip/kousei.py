@@ -103,20 +103,41 @@ def _section(cfg: dict, name: str) -> dict:
     return v if isinstance(v, dict) else {}
 
 
+def _attachment_lines(attachments: list[dict] | None) -> list[str]:
+    """添付書類属性情報ブロック（構成情報内、提出先情報の直後）。
+
+    公式アプリ自身の書き出しと同一のタブ字下げ・要素順で出す。
+    attachments の各要素は attachments.manifest_entries() の形式
+    （name / file_name / submit / kind）。
+    """
+    lines: list[str] = []
+    for att in attachments or []:
+        lines.append("\t\t<添付書類属性情報>")
+        lines.append(_el("添付種別", att.get("kind") or "添付", 3))
+        lines.append(_el("添付書類名称", att.get("name", ""), 3))
+        lines.append(_el("添付書類ファイル名称", att.get("file_name", ""), 3))
+        lines.append(_el("提出情報", "1" if att.get("submit", True) else "0", 3))
+        lines.append("\t\t</添付書類属性情報>")
+    return lines
+
+
 def _is_multi_part(procedure: Procedure) -> bool:
     return any(p.role == "kousei" for p in procedure.parts)
 
 
-def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
+def build_kousei_xml(
+    procedure: Procedure, cfg: dict, attachments: list[dict] | None = None
+) -> str:
     """kousei.xml（本体）を設定から組み立てる。
 
     単一様式: 申請書属性情報を含む従来形式。
     複数様式: 構成部フォルダに置く本体で、申請書属性情報を持たず
     （各様式フォルダの kousei<タイムスタンプ>.xml が様式ごとに持つ）、
     先頭に stylesheet 処理命令が付く（公式アプリの書き出し形式）。
+    attachments は添付書類のマニフェスト（attachments.manifest_entries 形式）。
     """
     if _is_multi_part(procedure):
-        return _build_main_kousei_multi(procedure, cfg)
+        return _build_main_kousei_multi(procedure, cfg, attachments)
     part = procedure.parts[0]
     applicant = _section(cfg, "applicant")
     contact = _section(cfg, "contact") or applicant
@@ -171,6 +192,8 @@ def build_kousei_xml(procedure: Procedure, cfg: dict) -> str:
     lines.append(_el("提出先識別子", dig(cfg, "submission", "office_id"), 3))
     lines.append(_el("提出先名称", dig(cfg, "submission", "office_name"), 3))
     lines.append("\t\t</提出先情報>")
+    # --- 添付書類属性情報（添付がある場合のみ） ---
+    lines += _attachment_lines(attachments)
     # --- 申請書属性情報 ---
     lines.append("\t\t<申請書属性情報>")
     lines.append(_el("申請書様式ID", part.data_id or "", 3))
@@ -210,7 +233,9 @@ def _empty_fee_and_inquiry(lines: list[str]) -> None:
     lines.append("\t\t</府省照会情報>")
 
 
-def _build_main_kousei_multi(procedure: Procedure, cfg: dict) -> str:
+def _build_main_kousei_multi(
+    procedure: Procedure, cfg: dict, attachments: list[dict] | None = None
+) -> str:
     """複数様式手続きの本体 kousei.xml（構成部フォルダ用）。
 
     公式アプリの書き出し形式: stylesheet 処理命令あり、申請書属性情報なし、
@@ -253,6 +278,8 @@ def _build_main_kousei_multi(procedure: Procedure, cfg: dict) -> str:
     lines.append(_el("提出先識別子", dig(cfg, "submission", "office_id"), 3))
     lines.append(_el("提出先名称", dig(cfg, "submission", "office_name"), 3))
     lines.append("\t\t</提出先情報>")
+    # --- 添付書類属性情報（添付がある場合のみ） ---
+    lines += _attachment_lines(attachments)
     lines.append("\t</構成情報>")
     lines.append("\t<その他>")
     corporate = dig(cfg, "company", "corporate_number") or dig(

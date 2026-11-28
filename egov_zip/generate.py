@@ -7,6 +7,7 @@ import importlib
 import os
 
 from . import forms
+from .attachments import manifest_entries, normalize_attachments
 from .kousei import build_kousei_xml, build_part_kousei_xml, part_kousei_filename
 from .procedures import FormPart, Procedure, get_procedure
 from .zipwriter import make_random_id, write_zip
@@ -66,12 +67,16 @@ def generate_zip(
     templates_dir: str = DEFAULT_TEMPLATES_DIR,
     filing_date: datetime.date | None = None,
     random_id: str | None = None,
+    attachments: list[dict] | None = None,
 ) -> str:
     """申請データZIPを生成して out_path に書く。
 
     単独手続き（multi_person=False）では employee は1名分の dict。
     連記式・CSV方式（multi_person=True）では list[dict]（1件でも可）で、
     ビルダーはリストを受け取る。
+    attachments は添付書類のリスト（attachments.normalize_attachments の
+    入力形式）。本体 kousei.xml と同じフォルダに同梱され、アプリの
+    読込で添付書類として復元される。
 
     Raises:
         NotImplementedError: 手続きの生成が未実装の場合
@@ -127,7 +132,8 @@ def generate_zip(
         for folder, fname, data in extra_fn(employees, cfg):
             extras.setdefault(folder, []).append((fname, data))
 
-    kousei_xml = build_kousei_xml(proc, cfg)
+    atts = normalize_attachments(attachments)
+    kousei_xml = build_kousei_xml(proc, cfg, manifest_entries(atts))
     now = datetime.datetime.now()
 
     root = random_id or make_random_id()
@@ -151,6 +157,9 @@ def generate_zip(
         entries.append((f"{base}/{part.common_check_filename}", gov(part, part.common_check_filename)))
         if part.folder == proc.kousei_part.folder:
             entries.append((f"{base}/kousei.xml", kousei_xml.encode("utf-8")))
+            # 添付ファイル本体は本体 kousei.xml と同じフォルダに置く
+            for att in atts:
+                entries.append((f"{base}/{att['file_name']}", att["data"]))
         else:
             part_kousei = build_part_kousei_xml(proc, part, cfg)
             entries.append(
