@@ -17,6 +17,14 @@ company:
   insured_number_4: "0000"
   insured_number_6: "000000"
   insured_number_cd: "0"
+  # 日本年金機構の事業所整理記号・事業所番号（CSV添付方式のシェル用。
+  # 未設定なら様式XMLでは空になる）
+  # pension_code_pref: "00"      # 都道府県コード（2桁）
+  # pension_code_city: "00"      # 郡市区記号（2桁）
+  # pension_code_office: "0000"  # 事業所記号（4文字以内）
+  # pension_office_number: "00000"  # 事業所番号（5桁以内）
+  # office_address: "東京都千代田区千代田1-1-1"  # 事業所所在地（省略時は employer_address）
+  # office_postal_code: "100-0001"  # 事業所所在地の郵便番号（省略時は applicant の郵便番号）
   # 法人番号（kousei.xml の その他>法人番号 に入る）
   # アプリは実在する番号かどうかまで検証するため、ダミー値では
   # 内容確認を通らない。実利用時は自社の法人番号を設定すること。
