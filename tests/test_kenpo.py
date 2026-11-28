@@ -242,6 +242,21 @@ class KenpoNormalizeDigitsTest(unittest.TestCase):
             "<P1_事業所整理記号x事業所記号>A-1</P1_事業所整理記号x事業所記号>", xml
         )
 
+    def test_remuneration_amounts_comma_stripped(self):
+        # 報酬月額（通貨/現物/合計額）は check.xml が数字のみを指定する
+        # 項目。カンマ付き金額を書いてもカンマを除いて出力する
+        emp = dict(
+            DUMMY_EMPLOYEE,
+            remuneration_currency="250,000",
+            remuneration_in_kind="10,000",
+            remuneration_total="260,000",
+        )
+        xml = build_kenpo_shutoku_xml(emp, DUMMY_CFG, FILING)
+        self.assertIn("<P1_報酬月額x通貨>250000</P1_報酬月額x通貨>", xml)
+        self.assertIn("<P1_報酬月額x現物>10000</P1_報酬月額x現物>", xml)
+        self.assertIn("<P1_報酬月額x合計額>260000</P1_報酬月額x合計額>", xml)
+        self.assertNotIn("250,000", xml)
+
     def test_sousitsu_sort_number_normalized(self):
         emp = dict(DUMMY_EMPLOYEE, insured_sort_number="12-34")
         xml = build_kenpo_sousitsu_xml(emp, DUMMY_CFG, FILING)

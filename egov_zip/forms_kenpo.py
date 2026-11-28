@@ -346,12 +346,18 @@ def build_kenpo_shutoku_xml(
     )
 
     # --- 報酬月額 ---
-    xml = _fill(xml, "P1_報酬月額x通貨", _g(emp, "remuneration_currency"))
-    xml = _fill(xml, "P1_報酬月額x現物", _g(emp, "remuneration_in_kind"))
+    xml = _fill(
+        xml, "P1_報酬月額x通貨", normalize_digits(_g(emp, "remuneration_currency"))
+    )
+    xml = _fill(
+        xml, "P1_報酬月額x現物", normalize_digits(_g(emp, "remuneration_in_kind"))
+    )
     xml = _fill(
         xml,
         "P1_報酬月額x合計額",
-        _g(emp, "remuneration_total") or _g(emp, "remuneration_monthly"),
+        normalize_digits(
+            _g(emp, "remuneration_total") or _g(emp, "remuneration_monthly")
+        ),
     )
 
     # --- 被保険者（被用者）住所 ---

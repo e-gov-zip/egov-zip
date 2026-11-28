@@ -244,7 +244,7 @@ def build_shutoku_xml(
         lambda b: _fill(
             _fill(b, "支払の態様", _g(emp, "wage_type")),
             "賃金月額",
-            _g(emp, "wage_monthly"),
+            normalize_digits(_g(emp, "wage_monthly")),
         ),
     )
     xml = _fill_date(xml, "資格取得年月日", _g(emp, "hire_date") or None)

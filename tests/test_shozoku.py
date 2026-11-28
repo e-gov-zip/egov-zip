@@ -165,6 +165,31 @@ def test_shozoku_generate_and_validate(tmp_path):
     assert "<年>8</年>" in xml
 
 
+def test_shozoku_remuneration_comma_stripped(tmp_path):
+    """報酬月額は数字のみ項目: カンマ付き金額でもカンマを除いて書く。"""
+    store = _fake_store(tmp_path / "store")
+    out = tmp_path / "shozoku.zip"
+    emp = dict(
+        DUMMY_EMPLOYEE,
+        selected_office_remuneration_currency="300,000",
+        unselected_office1_remuneration_total="210,000",
+    )
+    generate.generate_zip(
+        "shozoku_sentaku",
+        [emp],
+        DUMMY_CFG,
+        out,
+        templates_dir=store,
+        filing_date=datetime.date(2026, 4, 1),
+    )
+    with zipfile.ZipFile(out) as zf:
+        xml = _form_xml(zf)
+    assert "<報酬月額1x通貨による報酬>300000</報酬月額1x通貨による報酬>" in xml
+    assert "<報酬月額2x合計>210000</報酬月額2x合計>" in xml
+    assert "300,000" not in xml
+    assert "210,000" not in xml
+
+
 def test_shozoku_selected_office_fallbacks(tmp_path):
     """選択事業所の明示キーが無い場合は既存の従業員・会社設定を使う。"""
     store = _fake_store(tmp_path / "store")

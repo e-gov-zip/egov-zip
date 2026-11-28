@@ -1253,10 +1253,14 @@ def build_soshitsu_f02_xml(
 
     # 賃金支払状況等1 の一部（最初のブロックだけを対象に埋める）
     def fix_wage1(block: str) -> str:
-        block = _fill(block, "賃金支払基礎日数", _g(emp, "wage_base_days_1"))
-        block = _fill(block, "賃金額A", _g(emp, "wage_amount_a_1"))
-        block = _fill(block, "賃金額B", _g(emp, "wage_amount_b_1"))
-        block = _fill(block, "賃金額計", _g(emp, "wage_amount_total_1"))
+        block = _fill(
+            block, "賃金支払基礎日数", normalize_digits(_g(emp, "wage_base_days_1"))
+        )
+        block = _fill(block, "賃金額A", normalize_digits(_g(emp, "wage_amount_a_1")))
+        block = _fill(block, "賃金額B", normalize_digits(_g(emp, "wage_amount_b_1")))
+        block = _fill(
+            block, "賃金額計", normalize_digits(_g(emp, "wage_amount_total_1"))
+        )
         return block
 
     xml = _section(xml, "賃金支払状況等1", fix_wage1)

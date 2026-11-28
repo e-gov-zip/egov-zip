@@ -175,6 +175,31 @@ class HenkoKyufuGenerateTest(unittest.TestCase):
         self.assertIn("<支払われた賃金額2>20000</支払われた賃金額2>", form)
         self.assertIn("<就業日数2>2</就業日数2>", form)
 
+    def test_ikuji_wage_amount_comma_stripped(self):
+        emp = dict(
+            DUMMY_IKUJI,
+            unit_periods=[
+                {
+                    "start": "2026-04-01",
+                    "end": "2026-04-30",
+                    "work_days": "0",
+                    "work_hours": "0",
+                    "wage_amount": "0",
+                },
+                {
+                    "start": "2026-05-01",
+                    "end": "2026-05-31",
+                    "work_days": "2",
+                    "work_hours": "10",
+                    "wage_amount": "20,000",
+                },
+            ],
+        )
+        self._generate("ikuji_kyugyo", emp)
+        form = read_form_xml(self.out, "ikuji_kyugyo")
+        self.assertIn("<支払われた賃金額2>20000</支払われた賃金額2>", form)
+        self.assertNotIn("20,000", form)
+
 
 class HenkoKyufuNormalizeDigitsTest(unittest.TestCase):
     """数字のみ項目の正規化（変更届・給付系）。"""
@@ -190,6 +215,30 @@ class HenkoKyufuNormalizeDigitsTest(unittest.TestCase):
         xml = build_henko_xml(DUMMY_HENKO, cfg)
         self.assertIn("<事業所番号4桁>0000</事業所番号4桁>", xml)
         self.assertIn("<加入者番号>0000</加入者番号>", xml)
+
+    def test_korei_wage_amounts_comma_stripped(self):
+        emp = dict(
+            DUMMY_KOREI,
+            wage_monthly_75="187,500",
+            wage_monthly_61="152,000",
+            payment_periods=[
+                {
+                    "year_month": "2026-04",
+                    "wage_amount": "150,000",
+                    "reduced_days": "0",
+                    "deemed_wage": "1,000",
+                },
+            ],
+        )
+        xml = build_korei_xml(emp, DUMMY_CFG)
+        self.assertIn("<賃金月額の75>187500</賃金月額の75>", xml)
+        self.assertIn("<賃金月額の61>152000</賃金月額の61>", xml)
+        self.assertIn(
+            "<支給対象年月に支払われた賃金額>150000</支給対象年月に支払われた賃金額>",
+            xml,
+        )
+        self.assertIn("<みなし賃金額>1000</みなし賃金額>", xml)
+        self.assertNotIn("150,000", xml)
 
     def test_korei_insured_number_normalized(self):
         emp = dict(

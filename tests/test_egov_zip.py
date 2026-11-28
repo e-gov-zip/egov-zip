@@ -230,6 +230,18 @@ class NormalizeDigitsTest(unittest.TestCase):
         self.assertEqual(normalize_digits("１２３４５６７８９０１２"), "123456789012")
         self.assertEqual(normalize_digits("０３"), "03")
 
+    def test_strips_thousands_separator_commas(self):
+        # 金額を CSV に "200,000" と書いても数字のみ項目で弾かれないため
+        self.assertEqual(normalize_digits("200,000"), "200000")
+        self.assertEqual(normalize_digits("1,234,567"), "1234567")
+        self.assertEqual(normalize_digits("２００，０００"), "200000")
+
+    def test_shutoku_wage_monthly_comma_stripped(self):
+        emp = dict(DUMMY_EMPLOYEE, wage_monthly="200,000")
+        xml = build_shutoku_xml(emp, DUMMY_CFG, datetime.date(2026, 4, 1))
+        self.assertIn("<賃金月額>200000</賃金月額>", xml)
+        self.assertNotIn("200,000", xml)
+
     def test_empty_and_none(self):
         self.assertEqual(normalize_digits(""), "")
         self.assertEqual(normalize_digits(None), "")

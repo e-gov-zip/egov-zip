@@ -152,6 +152,21 @@ class SoshitsuBuilderTest(unittest.TestCase):
         self.assertEqual(xml.count("<続紙_賃金支払状況等2>"), 12)
         self.assertEqual(xml.count("<賃金支払状況等1>"), 1)
 
+    def test_f02_wage_amounts_comma_stripped(self):
+        # 金額・基礎日数をカンマ付きで書いても数字のみで出力する
+        emp = dict(
+            DUMMY_EMPLOYEE,
+            wage_base_days_1="20",
+            wage_amount_a_1="200,000",
+            wage_amount_b_1="0",
+            wage_amount_total_1="２００，０００",
+        )
+        xml = build_soshitsu_f02_xml(emp, DUMMY_CFG)
+        self.assertIn("<賃金額A>200000</賃金額A>", xml)
+        self.assertIn("<賃金額計>200000</賃金額計>", xml)
+        self.assertNotIn("200,000", xml)
+        self.assertNotIn("２００，０００", xml)
+
 
 class SoshitsuGenerateTest(unittest.TestCase):
     def test_zip_validates(self):

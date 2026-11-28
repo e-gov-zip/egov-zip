@@ -583,8 +583,8 @@ def build_korei_xml(
     xml = _fill_insured_number(xml, emp)
     xml = _fill_date(xml, "資格取得年月日", _g(emp, "hire_date") or None)
     xml = _fill_date_noera(xml, "要件該当日", _g(emp, "eligibility_date") or None)
-    xml = _fill(xml, "賃金月額の75", _g(emp, "wage_monthly_75"))
-    xml = _fill(xml, "賃金月額の61", _g(emp, "wage_monthly_61"))
+    xml = _fill(xml, "賃金月額の75", normalize_digits(_g(emp, "wage_monthly_75")))
+    xml = _fill(xml, "賃金月額の61", normalize_digits(_g(emp, "wage_monthly_61")))
     xml = _fill(xml, "被保険者氏名", _g(emp, "name"))
     xml = _fill(xml, "被保険者氏名フリガナ", _g(emp, "name_kana"))
 
@@ -603,12 +603,18 @@ def build_korei_xml(
                 block = _fill(
                     block,
                     "支給対象年月に支払われた賃金額",
-                    str(period.get("wage_amount") or ""),
+                    normalize_digits(str(period.get("wage_amount") or "")),
                 )
                 block = _fill(
-                    block, "賃金の減額のあった日数", str(period.get("reduced_days") or "")
+                    block,
+                    "賃金の減額のあった日数",
+                    normalize_digits(str(period.get("reduced_days") or "")),
                 )
-                block = _fill(block, "みなし賃金額", str(period.get("deemed_wage") or ""))
+                block = _fill(
+                    block,
+                    "みなし賃金額",
+                    normalize_digits(str(period.get("deemed_wage") or "")),
+                )
                 return block
 
             xml = _section_nth(xml, "賃金支払状況", i, fix_period)
@@ -679,7 +685,9 @@ def build_ikuji_xml(
             xml = _fill(xml, f"就業日数{i + 1}", str(unit.get("work_days") or ""))
             xml = _fill(xml, f"就業時間{i + 1}", str(unit.get("work_hours") or ""))
             xml = _fill(
-                xml, f"支払われた賃金額{i + 1}", str(unit.get("wage_amount") or "")
+                xml,
+                f"支払われた賃金額{i + 1}",
+                normalize_digits(str(unit.get("wage_amount") or "")),
             )
 
     xml = _fill_date(xml, "職場復帰年月日_申請", _g(emp, "return_date") or None)
