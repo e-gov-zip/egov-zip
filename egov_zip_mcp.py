@@ -27,8 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from egov_zip.config import load_config  # noqa: E402
 from egov_zip.employees import normalize_employee  # noqa: E402
-from egov_zip.generate import generate_zip as _generate  # noqa: E402
-from egov_zip.procedures import PROCEDURES  # noqa: E402
+from egov_zip.generate import generate_application as _generate_app  # noqa: E402
+from egov_zip.procedures import PROCEDURES, get_procedure  # noqa: E402
 from egov_zip.validate import validate_zip as _validate  # noqa: E402
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -45,7 +45,10 @@ TOOLS = [
         "description": (
             "従業員データ（JSON配列）と会社設定ファイルから、e-Gov公式アプリの"
             "「作成済みの申請書を読込」で読み込める申請データZIPを生成する。"
-            "従業員は1件だけ指定すること（単票形式）。"
+            "単票形式の手続きは従業員1件、連記式・CSV方式の手続き"
+            "（multi_person）は複数件まとめて指定する。CSV方式の手続きでは"
+            "個人別CSVがZIPと並べて出力され、パスが csv_paths に返る"
+            "（CSVはZIPには入らない。アプリで電子添付書類として添付する）。"
         ),
         "inputSchema": {
             "type": "object",
@@ -56,8 +59,17 @@ TOOLS = [
                 },
                 "employees": {
                     "type": "array",
-                    "description": "従業員オブジェクトの配列（1件）。キーは英語キー（name, name_kana, sex, birth_date, hire_date, ...）または日本語見出し",
+                    "description": "従業員オブジェクトの配列。単票形式は1件、連記式・CSV方式は複数件可。キーは英語キー（name, name_kana, sex, birth_date, hire_date, ...）または日本語見出し",
                     "items": {"type": "object"},
+                },
+                "csv_options": {
+                    "type": "object",
+                    "description": (
+                        "個人別CSVの任意指定。fd_serial / media_serial（通番、"
+                        "利用者が連番管理する。省略時 001）、xml_return"
+                        "（有/無、雇用保険のみ）、csv_variant（喪失連記式の"
+                        "交付あり/なし切替: soshitsu_ari / soshitsu_nashi）"
+                    ),
                 },
                 "company_config_path": {
                     "type": "string",
@@ -159,6 +171,8 @@ def tool_list_procedures(_args: dict) -> str:
                 "name": p.name,
                 "implemented": p.implemented,
                 "ids_verified": p.ids_verified,
+                "multi_person": p.multi_person,
+                "has_csv": p.csv_builder is not None,
                 "folders": p.folders,
                 "notes": p.notes,
             }
@@ -167,10 +181,19 @@ def tool_list_procedures(_args: dict) -> str:
 
 
 def tool_generate_zip(args: dict) -> str:
-    employees = args.get("employees") or []
-    if len(employees) != 1:
-        raise ValueError("employees は1件だけ指定してください（単票形式のため）")
-    emp = normalize_employee(employees[0])
+    proc = get_procedure(args["procedure"])
+    raw = args.get("employees") or []
+    employees = [normalize_employee(e) for e in raw]
+    if not employees:
+        raise ValueError("employees が空です")
+    if proc.multi_person:
+        builder_arg: dict | list[dict] = employees
+    else:
+        if len(employees) != 1:
+            raise ValueError(
+                "employees は1件だけ指定してください（単票形式のため）"
+            )
+        builder_arg = employees[0]
     cfg = load_config(args["company_config_path"])
     filing = (
         datetime.date.fromisoformat(args["filing_date"])
@@ -185,18 +208,25 @@ def tool_generate_zip(args: dict) -> str:
         }
         for a in (args.get("attachments") or [])
     ]
-    out = _generate(
+    result = _generate_app(
         args["procedure"],
-        emp,
+        builder_arg,
         cfg,
         args["output_path"],
         templates_dir=args.get("templates_dir", "templates"),
         filing_date=filing,
         attachments=attachments,
+        csv_options=args.get("csv_options") or None,
     )
+    out = result["zip_path"]
     rep = _validate(out)
     return json.dumps(
-        {"output_path": out, "validation_ok": rep.ok, "validation": str(rep)},
+        {
+            "output_path": out,
+            "csv_paths": result["csv_paths"],
+            "validation_ok": rep.ok,
+            "validation": str(rep),
+        },
         ensure_ascii=False,
         indent=2,
     )

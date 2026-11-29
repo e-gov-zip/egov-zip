@@ -12,6 +12,7 @@ from .generate import (
     TemplateStoreError,
     default_output_name,
     default_output_name_multi,
+    generate_application,
     generate_zip,
 )
 from .privacy import load_with_vault, merge_files, split_file
@@ -60,8 +61,17 @@ def _cmd_generate(args) -> int:
         else:
             out_dir = args.out or "output"
             out_path = os.path.join(out_dir, default_output_name_multi(proc, filing))
+        csv_options = {}
+        if getattr(args, "fd_serial", None):
+            csv_options["fd_serial"] = args.fd_serial
+        if getattr(args, "media_serial", None):
+            csv_options["media_serial"] = args.media_serial
+        if getattr(args, "xml_return", None):
+            csv_options["xml_return"] = args.xml_return
+        if getattr(args, "csv_variant", None):
+            csv_options["csv_variant"] = args.csv_variant
         try:
-            out = generate_zip(
+            result = generate_application(
                 args.procedure,
                 employees,
                 cfg,
@@ -69,11 +79,14 @@ def _cmd_generate(args) -> int:
                 templates_dir=args.templates,
                 filing_date=filing,
                 attachments=attachments,
+                csv_options=csv_options or None,
             )
         except (NotImplementedError, TemplateStoreError, ValueError, FileNotFoundError) as e:
             print(str(e), file=sys.stderr)
             return 1
-        print(f"生成しました: {out}")
+        print(f"生成しました: {result['zip_path']}")
+        for csv_path in result["csv_paths"]:
+            print(f"生成しました: {csv_path}（ZIPには含まれません。アプリで添付してください）")
         return 0
     outputs = []
     for emp in employees:
@@ -158,6 +171,28 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="NAME",
         help="添付書類の書類名（例: 賃金台帳）。--attach と同数をペアで指定",
+    )
+    g.add_argument(
+        "--fd-serial",
+        default=None,
+        help="雇用保険CSVのＦＤ通番（利用者が連番管理する。省略時 001）",
+    )
+    g.add_argument(
+        "--media-serial",
+        default=None,
+        help="年金CSVの媒体通番（利用者が連番管理する。省略時 001）",
+    )
+    g.add_argument(
+        "--xml-return",
+        default=None,
+        choices=["有", "無"],
+        help="雇用保険CSVのXML返戻希望の有無（省略時 無）",
+    )
+    g.add_argument(
+        "--csv-variant",
+        default=None,
+        choices=["soshitsu_ari", "soshitsu_nashi"],
+        help="喪失（連記式）のCSVバリアント（省略時は従業員の separation_ticket から判定）",
     )
     g.set_defaults(func=_cmd_generate)
 

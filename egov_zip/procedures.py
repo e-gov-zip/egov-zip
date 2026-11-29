@@ -91,6 +91,10 @@ class Procedure:
     # 追加ファイル生成フック（"forms_x.build_extras" 形式）。
     # (employees, cfg) -> list[(フォルダ名, ファイル名, bytes)] を返す。
     extra_builder: str | None = None
+    # 個人別CSV生成フック（"csv_x.build_..._file" 形式）。
+    # (employees, cfg, filing_date, options) -> (ファイル名, bytes) を返す。
+    # CSVは仕様上ZIPには入れず、ZIPと並べて出力する（電子添付書類）。
+    csv_builder: str | None = None
 
     @property
     def main_part(self) -> FormPart:
@@ -218,10 +222,11 @@ PROCEDURES: dict[str, Procedure] = {
         implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="連記式の実体はCSV形式届書総括票。総括票は生成対応。"
-        "個人別CSVの配置・レイアウトは収集資料から未確定のためZIPには"
-        "入れない（forms_renki の冒頭注記参照。CSV参考実装はあるが"
-        "extra_builder は未配線）。",
+        csv_builder="csv_renki.build_shutoku_renki_csv_file",
+        notes="連記式の実体はCSV形式届書総括票。総括票＋個人別CSV"
+        "（10101-shutoku.csv、仕様書第14.00版 §4.1）を生成する。"
+        "CSVはZIPに入れず並べて出力し、アプリで必須添付「磁気媒体届書」"
+        "として添付する。",
     ),
     # ------------------------------------------------------------------
     # 雇用保険被保険者資格喪失届（連記式）（離職票交付あり）
@@ -247,9 +252,12 @@ PROCEDURES: dict[str, Procedure] = {
         implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="取得連記式と同型（総括票F01＋T01/T02）。総括票は生成対応。"
-        "個人別CSVは取得連記式と同じく配置・レイアウト未確定のため"
-        "ZIPには入れない（forms_renki の冒頭注記参照）。",
+        csv_builder="csv_renki.build_soshitsu_renki_csv_file",
+        notes="取得連記式と同型（総括票F01＋T01/T02）。総括票は離職票"
+        "交付あり版。個人別CSVは csv_options.csv_variant（または全員の"
+        "separation_ticket）で交付あり（10191-rishoku.csv）／交付なし"
+        "（10191-soshitsu.csv）を切り替える。交付なしの連記式総括票は"
+        "未収集のため、総括票XMLは交付あり版のままである点に注意。",
     ),
     # ------------------------------------------------------------------
     # 健康保険・厚生年金保険 被保険者資格取得届（単記用）
@@ -389,7 +397,9 @@ PROCEDURES: dict[str, Procedure] = {
         implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="CSV添付方式。様式XMLは事業所情報＋届書数のシェルで、個人別データはCSV側。",
+        csv_builder="csv_nenkin.build_santei_csv_file",
+        notes="CSV添付方式。様式XMLは事業所情報＋届書数のシェルで、個人別データはCSV側"
+        "（SHFD0006.CSV、様式コード2225700、仕様書第17.0版 第4章）。",
     ),
     # ------------------------------------------------------------------
     # 報酬月額変更届（CSV添付方式）
@@ -412,7 +422,9 @@ PROCEDURES: dict[str, Procedure] = {
         implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="CSV添付方式。算定基礎届と共通テンプレート。",
+        csv_builder="csv_nenkin.build_gekkan_csv_file",
+        notes="CSV添付方式。算定基礎届と共通テンプレート。"
+        "個人別CSVは SHFD0006.CSV（様式コード2221700）。",
     ),
     # ------------------------------------------------------------------
     # 賞与支払届（CSV添付方式）
@@ -435,7 +447,9 @@ PROCEDURES: dict[str, Procedure] = {
         implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="CSV添付方式。算定基礎届と共通テンプレート。",
+        csv_builder="csv_nenkin.build_shoyo_csv_file",
+        notes="CSV添付方式。算定基礎届と共通テンプレート。"
+        "個人別CSVは SHFD0006.CSV（様式コード2265700）。",
     ),
     # ------------------------------------------------------------------
     # 被扶養者（異動）届／国民年金第3号被保険者関係届（CSV添付方式）
@@ -458,7 +472,9 @@ PROCEDURES: dict[str, Procedure] = {
         implemented=True,
         ids_verified=True,
         multi_person=True,
-        notes="CSV添付方式。算定基礎届と共通テンプレート。",
+        csv_builder="csv_nenkin.build_hifuyosha_csv_file",
+        notes="CSV添付方式。算定基礎届と共通テンプレート。"
+        "個人別CSVは SHFD0006.CSV（様式コード2202700）。",
     ),
     # ------------------------------------------------------------------
     # 雇用保険被保険者資格喪失届（離職票交付なし）（単票）

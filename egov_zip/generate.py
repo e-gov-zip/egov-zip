@@ -59,6 +59,59 @@ def _part_builder(proc: Procedure, part: FormPart) -> str | None:
     return None
 
 
+def _write_sidecar_csv(
+    proc: Procedure,
+    employees: list[dict],
+    cfg: dict,
+    filing_date: datetime.date | None,
+    csv_options: dict | None,
+    zip_path: str,
+) -> list[str]:
+    """個人別CSVをZIPと並べて書き出す（仕様上CSVはZIPに入れない）。"""
+    if not proc.csv_builder:
+        return []
+    csv_fn = resolve_builder(proc.csv_builder)
+    filename, data = csv_fn(
+        employees, cfg, filing_date=filing_date, options=csv_options
+    )
+    csv_path = os.path.join(os.path.dirname(os.path.abspath(zip_path)), filename)
+    with open(csv_path, "wb") as f:
+        f.write(data)
+    return [csv_path]
+
+
+def generate_application(
+    procedure_key: str,
+    employee: dict | list[dict],
+    cfg: dict,
+    out_path: str,
+    templates_dir: str = DEFAULT_TEMPLATES_DIR,
+    filing_date: datetime.date | None = None,
+    random_id: str | None = None,
+    attachments: list[dict] | None = None,
+    csv_options: dict | None = None,
+) -> dict:
+    """申請データZIP（＋該当手続きでは個人別CSV）を生成する。
+
+    戻り値は {"zip_path": str, "csv_paths": list[str]}。
+    csv_options はCSV生成の任意指定（通番 fd_serial / media_serial、
+    xml_return、喪失連記式の csv_variant など）。
+    """
+    zip_path = _generate_zip_impl(
+        procedure_key, employee, cfg, out_path, templates_dir,
+        filing_date, random_id, attachments,
+    )
+    proc = get_procedure(procedure_key)
+    if isinstance(employee, list):
+        employees = employee
+    else:
+        employees = [employee]
+    csv_paths = _write_sidecar_csv(
+        proc, employees, cfg, filing_date, csv_options, zip_path
+    )
+    return {"zip_path": zip_path, "csv_paths": csv_paths}
+
+
 def generate_zip(
     procedure_key: str,
     employee: dict | list[dict],
@@ -68,8 +121,9 @@ def generate_zip(
     filing_date: datetime.date | None = None,
     random_id: str | None = None,
     attachments: list[dict] | None = None,
+    csv_options: dict | None = None,
 ) -> str:
-    """申請データZIPを生成して out_path に書く。
+    """申請データZIPを生成して out_path に書く（ZIPパスのみ返す互換API）。
 
     単独手続き（multi_person=False）では employee は1名分の dict。
     連記式・CSV方式（multi_person=True）では list[dict]（1件でも可）で、
@@ -77,11 +131,29 @@ def generate_zip(
     attachments は添付書類のリスト（attachments.normalize_attachments の
     入力形式）。本体 kousei.xml と同じフォルダに同梱され、アプリの
     読込で添付書類として復元される。
+    CSV対象手続きでは個人別CSVもZIPと並べて出力される。CSVのパスも
+    必要な場合は generate_application を使うこと。
 
     Raises:
         NotImplementedError: 手続きの生成が未実装の場合
         TemplateStoreError: 政府側ファイルがテンプレートストアに無い場合
     """
+    return generate_application(
+        procedure_key, employee, cfg, out_path, templates_dir,
+        filing_date, random_id, attachments, csv_options,
+    )["zip_path"]
+
+
+def _generate_zip_impl(
+    procedure_key: str,
+    employee: dict | list[dict],
+    cfg: dict,
+    out_path: str,
+    templates_dir: str = DEFAULT_TEMPLATES_DIR,
+    filing_date: datetime.date | None = None,
+    random_id: str | None = None,
+    attachments: list[dict] | None = None,
+) -> str:
     proc = get_procedure(procedure_key)
     if not proc.implemented:
         raise NotImplementedError(

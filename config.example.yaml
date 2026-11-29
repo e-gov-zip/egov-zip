@@ -23,6 +23,13 @@ company:
   # pension_code_city: "00"      # 郡市区記号（2桁）
   # pension_code_office: "0000"  # 事業所記号（4文字以内）
   # pension_office_number: "00000"  # 事業所番号（5桁以内）
+  # 雇用保険CSV（連記式）の管理レコード用。insured_number_* は
+  # 雇用保険適用事業所番号（CSVの事業所情報の後段）であり、こちらは
+  # 安定所の郡市区符号・事業所記号・事業所番号。
+  # employment_code_city: "00"      # 郡市区符号
+  # employment_code_office: "サンプル"  # 事業所記号
+  # employment_office_number: "000000"  # 事業所番号
+  # csv_addressee: ""               # CSVの「あて先」（省略時は addressee）
   # office_address: "東京都千代田区千代田1-1-1"  # 事業所所在地（省略時は employer_address）
   # office_postal_code: "100-0001"  # 事業所所在地の郵便番号（省略時は applicant の郵便番号）
   # 法人番号（kousei.xml の その他>法人番号 に入る）
