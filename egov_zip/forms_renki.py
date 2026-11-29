@@ -8,30 +8,20 @@
 本来CSV側に乗る。空様式XML（構造デフォルトのみで個人情報を含まない）
 の構造を雛形として保持し、設定ファイルと人数で各項目を埋める。
 
-【CSVの配置・レイアウトは収集資料からは未確定（2026-11-28 調査）】
-  - 空の書き出しZIPにはCSVファイル自体が含まれていない。
-  - F01の XSL / check.xml を精査しても、CSVのファイル名・添付先・
-    拡張子への言及は無い（"CSV" の出現は様式名
-    「CSV形式届書総括票」とルート要素名のみ。check.xml の項目は
-    総括票の様式項目だけ）。
-  - T01/T02（添付フォルダ）の kousei<タイムスタンプ>.xml には
-    添付書類属性情報のセクション自体が存在せず、添付ファイル名の
-    メタデータも無い（F01側にある申請書属性情報に相当するものが無い）。
-  - 共通部 check.xml にある「添付書類の名称」は kousei 共通仕様の
-    汎用項目で、CSVの配置を示すものではない。
-よって本モジュールは総括票のみをZIP生成に組み込み、CSVの配置は
-推測でZIPに入れない（レジストリの extra_builder は未設定）。
-build_shutoku_renki_csv / build_soshitsu_renki_csv は、個人別データを
-単票様式の項目に倣った列でCSV化する参考実装であり、公式の
-CSVレイアウトではない。公式レイアウトが実物で確認できたら、
-配置先フォルダ・ファイル名とあわせて extra_builder に配線すること。
+【CSVの配置・レイアウト（公式仕様書で確定）】
+個人別CSVの公式レイアウトは厚労省『磁気媒体届書作成仕様書／
+CSV形式届書作成仕様書（電子申請）』第14.00版 §4.1 にあり、
+csv_renki.py がその転記実装である。配置は仕様書 §3.2 のとおり
+「申請データZIPには入れず、電子添付書類として1ファイルを添付」
+が正であり、本モジュールの生成では総括票ZIPと並べてCSVファイルを
+出力する（アプリ側の必須添付「磁気媒体届書」として読み込む）。
+2026-11-28 時点の調査（空様式ZIP・XSL・check.xml にCSVの痕跡が無い）
+はこの結論と矛盾しない（CSVは書き出しZIPの外側の成果物だから）。
 """
 
 from __future__ import annotations
 
-import csv
 import datetime
-import io
 
 from .config import dig
 from .forms import _fill, _fill_date, _section
@@ -200,100 +190,25 @@ def build_soshitsu_renki_xml(employees, cfg, filing_date=None):
 
 
 # ---------------------------------------------------------------------------
-# 個人別CSV（参考実装 — 公式レイアウトではない。モジュール冒頭の注記参照）
-# 列は単票様式（取得届 / 喪失届F01）の項目に倣う。ZIPには組み込まない。
+# ---------------------------------------------------------------------------
+# 個人別CSV（磁気媒体届書）— 公式レイアウトの正本は csv_renki.py
 # ---------------------------------------------------------------------------
 
-SHUTOKU_CSV_COLUMNS = [
-    ("個人番号", ("my_number",)),
-    ("被保険者番号4桁", ("insured_number_4",)),
-    ("被保険者番号6桁", ("insured_number_6",)),
-    ("被保険者番号CD", ("insured_number_cd",)),
-    ("取得区分", ("acquisition_type",)),
-    ("被保険者氏名", ("name",)),
-    ("被保険者氏名フリガナ", ("name_kana",)),
-    ("性別", ("sex",)),
-    ("生年月日", ("birth_date",)),
-    ("被保険者となったことの原因", ("cause",)),
-    ("賃金支払態様", ("wage_type",)),
-    ("賃金月額", ("wage_monthly",)),
-    ("資格取得年月日", ("hire_date",)),
-    ("雇用形態", ("employment_type",)),
-    ("職種", ("occupation",)),
-    ("就職経路", ("route",)),
-    ("一週間の所定労働時間_時間", ("work_hours_h",)),
-    ("一週間の所定労働時間_分", ("work_hours_m",)),
-    ("契約期間の定め", ("contract_fixed",)),
-    ("契約期間開始", ("contract_start",)),
-    ("契約期間終了", ("contract_end",)),
-    ("契約更新条項有無", ("contract_renewal",)),
-    ("備考", ("remarks",)),
-    ("被保険者氏名ローマ字", ("name_romaji",)),
-    ("在留カード番号", ("residence_card_number",)),
-    ("在留期間", ("residence_expiry",)),
-    ("国籍_地域", ("nationality",)),
-    ("在留資格", ("residence_status",)),
-    ("資格外活動許可の有無", ("qualified_activity",)),
-    ("派遣_請負就労区分", ("dispatch_type",)),
-]
+# 旧「参考実装」（単票項目の流用・公式レイアウトではない）は、仕様書
+# 第14.00版 §4.1 の公式レイアウト実装（csv_renki.py）に置き換えた。
+# CSVは申請データZIPには含めず、総括票ZIPと並べて出力される
+# （アプリでは必須添付「磁気媒体届書」として別途添付する）。
 
-SOSHITSU_CSV_COLUMNS = [
-    ("個人番号", ("my_number",)),
-    ("被保険者番号4桁", ("insured_number_4",)),
-    ("被保険者番号6桁", ("insured_number_6",)),
-    ("被保険者番号CD", ("insured_number_cd",)),
-    ("被保険者氏名", ("name",)),
-    ("被保険者氏名フリガナ", ("name_kana",)),
-    ("性別", ("sex",)),
-    ("生年月日", ("birth_date",)),
-    ("資格取得年月日", ("hire_date", "acquisition_date")),
-    ("離職年月日", ("separation_date", "leave_date", "離職年月日")),
-    ("喪失原因", ("loss_cause", "soshitsu_cause", "喪失原因")),
-    ("離職票交付希望", ("rishoku_request", "離職票交付希望")),
-    ("所定労働時間_時間", ("work_hours_h",)),
-    ("所定労働時間_分", ("work_hours_m",)),
-    ("補充採用予定の有無", ("replacement_plan", "補充採用予定の有無")),
-    ("雇用形態", ("employment_type",)),
-    ("住所又は居所", ("address",)),
-    ("被保険者でなくなったことの原因", ("cause_detail", "被保険者でなくなったことの原因")),
-    ("備考", ("remarks",)),
-    ("被保険者氏名ローマ字", ("name_romaji",)),
-    ("在留カード番号", ("residence_card_number",)),
-    ("在留期間", ("residence_expiry",)),
-    ("国籍_地域", ("nationality",)),
-    ("在留資格", ("residence_status",)),
-    ("派遣_請負就労区分", ("dispatch_type",)),
-]
-
-
-def build_renki_csv(employees, cfg, columns):
-    """個人別データをCSVバイト列にする（参考実装。cfg は将来の拡張用に受ける）。
-
-    公式CSVレイアウトが未確定のため、ZIP生成には組み込まれていない。
-    """
-    _ = cfg
-    buf = io.StringIO(newline="")
-    writer = csv.writer(buf)
-    writer.writerow([h for h, _ in columns])
-    for emp in employees:
-        row = []
-        for _header, keys in columns:
-            value = ""
-            for k in keys:
-                v = emp.get(k, "")
-                if v is not None and str(v) != "":
-                    value = str(v)
-                    break
-            row.append(value)
-        writer.writerow(row)
-    return buf.getvalue().encode("utf-8")
-
-
-def build_shutoku_renki_csv(employees, cfg):
-    """取得届（連記式）の個人別CSV（参考実装・公式レイアウトではない）。"""
-    return build_renki_csv(employees, cfg, SHUTOKU_CSV_COLUMNS)
-
-
-def build_soshitsu_renki_csv(employees, cfg):
-    """喪失届（連記式）の個人別CSV（参考実装・公式レイアウトではない）。"""
-    return build_renki_csv(employees, cfg, SOSHITSU_CSV_COLUMNS)
+from .csv_renki import (  # noqa: E402,F401
+    CSV_FILENAMES,
+    SHUTOKU_HEADER,
+    SOSHITSU_ARI_HEADER,
+    SOSHITSU_HEADER,
+    build_shutoku_renki_csv,
+    build_shutoku_renki_csv_file,
+    build_soshitsu_ari_csv,
+    build_soshitsu_nashi_csv,
+    build_soshitsu_renki_csv,
+    build_soshitsu_renki_csv_file,
+    soshitsu_variant,
+)

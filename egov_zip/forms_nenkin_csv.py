@@ -22,16 +22,20 @@ CSVの配置・レイアウトについての調査結果（2026-11-28 収集資
   添付書類フラグ（郵送/電子/なし）の描画だけである。
 - check.xml の項目はシェルの様式項目だけで、CSVのファイル名・
   配置先・レイアウトを定義する情報は無い。
-よってCSVの仕様・配置は収集資料からは特定できない。本モジュールは
-シェルのみを生成し、CSVの配置は推測でZIPに入れない（レジストリの
-extra_builder は未設定）。公式レイアウトが実物で確認できたら、
-配置先・ファイル名とあわせて extra_builder に配線すること。
+【CSVの仕様・配置（公式仕様書で確定）】
+CSVの公式レイアウトは日本年金機構『届書作成仕様書』第17.0版 第4章
+にあり、csv_nenkin.py がその転記実装である（ファイル名 SHFD0006.CSV
+固定・ヘッダ行なし）。配置は仕様のとおり申請データZIPには入れず、
+シェルZIPと並べて出力し、電子添付書類としてアプリで添付する。
+上の2026-11-28調査で様式側資料にCSVの痕跡が無かったのは、CSVが
+様式XMLの外側の成果物であるためと整合する。
 
-日付の年について: シェルの作成年月日・提出年月日には年号タグが無く、
-check.xml は「年」を数値・整数部2桁以内・1〜99 と定義している。
-西暦4桁（例: 2026）はこの制約に収まらないため、西暦年の下2桁
-（例: 26）を入れる。アプリでの往復確認は未実施であり、最終確定は
-実アプリの読込確認待ち（モジュール利用上の未確定点）。
+日付の年について: シェルの作成年月日・提出年月日には年号タグが
+無い。以前は西暦下2桁を入れていたが、公式仕様の日付表現
+（元号＋和暦）と forms_kenpo で確認した規約（元号タグの無い年は
+和暦年）に合わせ、和暦年で埋めるよう改めた。check.xml の
+「年は整数部2桁以内・1〜99」制約にも和暦年は収まる。
+アプリでの往復確認は未実施（モジュール利用上の未確定点）。
 """
 
 from __future__ import annotations
@@ -41,6 +45,22 @@ import datetime
 from .config import dig
 from .forms import _fill, _section
 from .kousei import normalize_digits, split_postal_code
+from .wareki import to_wareki
+
+# 個人別CSV（SHFD0006.CSV）の公式レイアウト実装は csv_nenkin.py が正本。
+# 本モジュールの様式XMLは「殻」であり、実データはCSV側に乗る。
+from .csv_nenkin import (  # noqa: E402,F401
+    CSV_FILENAME as NENKIN_CSV_FILENAME,
+    GEKKAN_FIELDS,
+    HIFUYOSHA_FIELDS,
+    SANTEI_FIELDS,
+    SHOYO_FIELDS,
+    build_gekkan_csv,
+    build_hifuyosha_csv,
+    build_nenkin_csv_file,
+    build_santei_csv,
+    build_shoyo_csv,
+)
 
 # ---------------------------------------------------------------------------
 # CSV添付方式シェル（A-330545-001_1）の空様式XML構造
@@ -125,16 +145,22 @@ TOTAL_COUNTER_TAG = "届書総件数x届書合計"
 
 
 def _fill_shell_date(xml: str, section_tag: str, d: datetime.date) -> str:
-    """年号タグの無い日付セクションを西暦（年は下2桁）で埋める。
+    """年号タグの無い日付セクションを和暦年で埋める。
 
-    check.xml が「年」を整数部2桁以内・1〜99 と定義しているため、
-    西暦4桁は入れない（モジュール冒頭の注記参照）。
+    以前は西暦の下2桁を入れていたが誤り。年金CSV方式の公式仕様
+    （届書作成仕様書 第17.0版）では日付は元号＋和暦で表すのが原則で、
+    本リポジトリの健保・厚年単記様式（forms_kenpo）でも、元号タグの
+    無い「年」は和暦年で埋める規約が check.xml / XSL から確認できて
+    いる。check.xml の「年は整数部2桁以内・1〜99」制約にも和暦年は
+    収まる。CSVレコード側の日付は元号コード＋和暦6桁（YYMMDD）で
+    csv_nenkin.py が設定する。
     """
+    _era, wareki_year, month, day = to_wareki(d.isoformat())
 
     def fix(block: str) -> str:
-        block = _fill(block, "年", f"{d.year % 100:02d}")
-        block = _fill(block, "月", str(d.month))
-        block = _fill(block, "日", str(d.day))
+        block = _fill(block, "年", wareki_year)
+        block = _fill(block, "月", month)
+        block = _fill(block, "日", day)
         return block
 
     return _section(xml, section_tag, fix)
