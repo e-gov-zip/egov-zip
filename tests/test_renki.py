@@ -1,8 +1,9 @@
 """連記式（CSV形式届書総括票）2手続きのテスト。ダミーデータのみ使用。
 
 政府側ファイルはテスト自身が作る小さな偽ファイルで代替する。
-個人別CSVの配置・レイアウトは収集資料から未確定のため、生成ZIPには
-CSVが含まれないこと（extra_builder 未配線）もあわせて確認する。
+個人別CSVは公式レイアウト（仕様書第14.00版 §4.1）で生成され、
+ZIPには入れずZIPと並べて出力されることを確認する。CSVレイアウトの
+詳細テストは tests/test_csv_modules.py にある。
 """
 
 from __future__ import annotations
@@ -59,7 +60,8 @@ class RenkiGenerateTest(unittest.TestCase):
         proc = PROCEDURES[key]
         self.assertTrue(proc.implemented)
         self.assertTrue(proc.multi_person)
-        # CSVの配置が未確定な間は extra_builder を配線しない
+        # 個人別CSVは csv_builder で配線され、ZIPの外に並べて出る
+        self.assertIsNotNone(proc.csv_builder)
         self.assertIsNone(proc.extra_builder)
         with tempfile.TemporaryDirectory() as td:
             store = make_fake_template_store(td, key)
@@ -90,11 +92,14 @@ class RenkiGenerateTest(unittest.TestCase):
             # 事業所名称・あて先（ダミー設定）も入る
             self.assertIn("<事業所名称>サンプル事業所</事業所名称>", form)
             self.assertIn("<あて先>○○公共職業安定所長</あて先>", form)
-            # 個人別CSVは未確定のためZIPに入れない
+            # 個人別CSVはZIPには入れない（仕様: 電子添付書類として別添）
             self.assertFalse(
                 any(n.lower().endswith(".csv") for n in names),
-                f"CSV must not be placed in ZIP yet: {names}",
+                f"CSV must not be placed in ZIP: {names}",
             )
+            # 代わりにZIPと並べてCSVファイルが出力される
+            csvs = [n for n in os.listdir(td) if n.lower().endswith(".csv")]
+            self.assertEqual(len(csvs), 1, os.listdir(td))
             # 全フォルダ（構成部＋F01＋T01＋T02）が揃う
             for part in proc.parts:
                 self.assertIn(f"TestRootId_renki0001/{part.folder}/", names)
@@ -107,24 +112,33 @@ class RenkiGenerateTest(unittest.TestCase):
 
 
 class RenkiCsvTest(unittest.TestCase):
-    """CSV参考実装（公式レイアウトではない）の単体テスト。"""
+    """公式CSVレイアウトの最小確認（詳細は test_csv_modules.py）。"""
 
-    def test_shutoku_csv_rows(self):
+    def _rows(self, data: bytes):
+        text = data.decode("shift_jis")
+        return list(csv.reader(io.StringIO(text)))
+
+    def test_shutoku_csv_structure(self):
         data = build_shutoku_renki_csv(DUMMY_EMPLOYEES, DUMMY_CFG)
-        rows = list(csv.reader(io.StringIO(data.decode("utf-8"))))
-        self.assertEqual(len(rows), 3)  # 見出し + 2名
-        self.assertIn("被保険者氏名", rows[0])
-        name_idx = rows[0].index("被保険者氏名")
-        self.assertEqual(rows[1][name_idx], "山田　花子")
-        self.assertEqual(rows[2][name_idx], "佐藤　一郎")
+        rows = self._rows(data)
+        # FD管理(項目行+データ) [kanri] 事業所数 事業所情報 [data] 項目行 + 2名
+        self.assertEqual(rows[2], ["[kanri]"])
+        self.assertEqual(rows[7], ["[data]"])
+        self.assertEqual(len(rows), 11)
+        self.assertEqual(len(rows[8]), 63)
+        self.assertEqual(len(rows[9]), 63)
+        name_idx = rows[8].index("被保険者氏名")
+        self.assertEqual(rows[9][name_idx], "山田　花子")
+        self.assertEqual(rows[10][name_idx], "佐藤　一郎")
 
-    def test_soshitsu_csv_rows(self):
+    def test_soshitsu_csv_structure(self):
+        # ダミーは separation_ticket 未指定 → 交付あり（524項目）
         data = build_soshitsu_renki_csv(DUMMY_EMPLOYEES, DUMMY_CFG)
-        rows = list(csv.reader(io.StringIO(data.decode("utf-8"))))
-        self.assertEqual(len(rows), 3)
-        self.assertIn("離職年月日", rows[0])
-        sep_idx = rows[0].index("離職年月日")
-        self.assertEqual(rows[2][sep_idx], "2026-10-31")
+        rows = self._rows(data)
+        self.assertEqual(len(rows[8]), 524)
+        self.assertEqual(len(rows[9]), 524)
+        ticket_idx = rows[8].index("離職票交付希望")
+        self.assertEqual(rows[9][ticket_idx], "1")
 
 
 class RenkiNormalizeDigitsTest(unittest.TestCase):

@@ -176,10 +176,11 @@ class NenkinCsvGenerateTest(unittest.TestCase):
                     shell_text(root, "事業所整理記号x都道府県コード"), "13"
                 )
                 self.assertEqual(shell_text(root, "事業所番号"), "12345")
-                # 提出年月日（西暦・年は下2桁: check.xml の2桁制約による）
+                # 提出年月日（年は和暦年。元号タグの無い年は和暦で埋める
+                # 規約に統一した。2026-11-28 は令和8年）
                 section = root.find(".//提出年月日")
                 assert section is not None
-                self.assertEqual(section.findtext("年"), "26")
+                self.assertEqual(section.findtext("年"), "8")
                 self.assertEqual(section.findtext("月"), "11")
                 self.assertEqual(section.findtext("日"), "28")
                 # kousei.xml の手続名称は display_name（様式の公式名称）
