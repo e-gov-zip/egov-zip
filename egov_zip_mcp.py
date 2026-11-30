@@ -10,9 +10,10 @@ AIエージェントから egov_zip の機能をツールとして呼べるよ�
     python egov_zip_mcp.py [--templates templates]
 
 公開ツール:
-    list_procedures  対応手続きの一覧（実装状況つき）
-    generate_zip     申請データZIPの生成
-    validate_zip     申請データZIPの検証
+    list_procedures       対応手続きの一覧（実装状況つき）
+    get_procedure_recipe  手続きごとの必要項目（レシピ）
+    generate_zip          申請データZIPの生成
+    validate_zip          申請データZIPの検証
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from egov_zip.config import load_config  # noqa: E402
 from egov_zip.employees import normalize_employee  # noqa: E402
 from egov_zip.generate import generate_application as _generate_app  # noqa: E402
 from egov_zip.procedures import PROCEDURES, get_procedure  # noqa: E402
+from egov_zip.recipes import all_recipes, get_recipe  # noqa: E402
 from egov_zip.validate import validate_zip as _validate  # noqa: E402
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -39,6 +41,27 @@ TOOLS = [
         "name": "list_procedures",
         "description": "生成・検証に対応する手続きの一覧を返す（実装状況つき）。",
         "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_procedure_recipe",
+        "description": (
+            "レシピ（設計思想 docs/design-philosophy.md）: 手続きごとに"
+            "generate_zip へ渡すべき項目の定義を返す。項目ごとにキー・"
+            "日本語ラベル・定義・型・必須かどうか・値の形式・取得のヒント"
+            "（給与台帳/労働者名簿等のどの欄に相当するか）を含む。"
+            "実データは返さない/保持しない。procedure を省略すると"
+            "実装済み手続きすべてのレシピを返す。まずこれで必要項目を"
+            "確認し、元システムから材料を集めてから generate_zip を呼ぶこと。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "procedure": {
+                    "type": "string",
+                    "description": "手続きキー（list_procedures で確認。例: shutoku）。省略時は実装済み全手続き",
+                }
+            },
+        },
     },
     {
         "name": "generate_zip",
@@ -61,6 +84,18 @@ TOOLS = [
                     "type": "array",
                     "description": "従業員オブジェクトの配列。単票形式は1件、連記式・CSV方式は複数件可。キーは英語キー（name, name_kana, sex, birth_date, hire_date, ...）または日本語見出し",
                     "items": {"type": "object"},
+                },
+                "include_my_number": {
+                    "type": "boolean",
+                    "description": (
+                        "マイナンバー（個人番号）の取扱いモード。デフォルト false: "
+                        "従業員データに個人番号が含まれていても生成前に取り除き、"
+                        "生成ZIPには入れない（公式アプリへ読み込んだ後に申請画面で"
+                        "入力する想定）。true にすると利用者の責任で個人番号も"
+                        "生成ZIPに含める。特定個人情報のため、法令上扱ってよい"
+                        "経路かどうかを利用者自身が確認すること"
+                        "（docs/privacy.md「マイナンバーの扱い」参照）"
+                    ),
                 },
                 "csv_options": {
                     "type": "object",
@@ -180,10 +215,23 @@ def tool_list_procedures(_args: dict) -> str:
     return json.dumps(rows, ensure_ascii=False, indent=2)
 
 
+def tool_get_procedure_recipe(args: dict) -> str:
+    key = (args or {}).get("procedure")
+    data = get_recipe(key) if key else all_recipes()
+    return json.dumps(data, ensure_ascii=False, indent=2)
+
+
 def tool_generate_zip(args: dict) -> str:
     proc = get_procedure(args["procedure"])
     raw = args.get("employees") or []
     employees = [normalize_employee(e) for e in raw]
+    # マイナンバーはデフォルトOFF: 明示オプトイン時のみ生成に流す
+    from egov_zip.privacy import MY_NUMBER_WARNING, strip_my_numbers
+
+    include_my_number = bool(args.get("include_my_number", False))
+    stripped_my_number_fields: list[str] = []
+    if not include_my_number:
+        employees, stripped_my_number_fields = strip_my_numbers(employees)
     if not employees:
         raise ValueError("employees が空です")
     if proc.multi_person:
@@ -226,6 +274,13 @@ def tool_generate_zip(args: dict) -> str:
             "csv_paths": result["csv_paths"],
             "validation_ok": rep.ok,
             "validation": str(rep),
+            "include_my_number": include_my_number,
+            "my_number_stripped_fields": stripped_my_number_fields,
+            "my_number_note": (
+                MY_NUMBER_WARNING
+                if include_my_number or stripped_my_number_fields
+                else "マイナンバーはデフォルトOFFです（含まれていれば生成前に取り除きます）"
+            ),
         },
         ensure_ascii=False,
         indent=2,
@@ -267,6 +322,7 @@ def tool_validate_zip(args: dict) -> str:
 
 TOOL_FUNCS = {
     "list_procedures": tool_list_procedures,
+    "get_procedure_recipe": tool_get_procedure_recipe,
     "generate_zip": tool_generate_zip,
     "validate_zip": tool_validate_zip,
     "mask_employees": tool_mask_employees,

@@ -15,7 +15,7 @@ from .generate import (
     generate_application,
     generate_zip,
 )
-from .privacy import load_with_vault, merge_files, split_file
+from .privacy import MY_NUMBER_WARNING, load_with_vault, merge_files, split_file, strip_my_numbers
 from .procedures import PROCEDURES
 from .validate import validate_zip
 
@@ -47,6 +47,18 @@ def _cmd_generate(args) -> int:
     # プライバシーモード: マスク済みファイル + ローカルボールトを
     # 生成直前にこのマシン上でのみマージする（docs/privacy.md 参照）
     employees = load_with_vault(args.employees, getattr(args, "vault", None))
+    # マイナンバーはデフォルトOFF: --include-my-number の明示時のみ流す
+    if not getattr(args, "include_my_number", False):
+        employees, stripped = strip_my_numbers(employees)
+        if stripped:
+            print(
+                f"マイナンバー（{', '.join(stripped)}）はデフォルトOFFのため"
+                "生成ZIPに入れません。公式アプリへ読み込んだ後に申請画面で"
+                "入力してください。含める場合は --include-my-number を"
+                "指定してください（利用者の責任で法令適合を確認すること）。"
+            )
+    else:
+        print(f"警告: マイナンバーを含めて生成します。{MY_NUMBER_WARNING}")
     if not employees:
         print("従業員データが空です", file=sys.stderr)
         return 1
@@ -152,6 +164,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--templates", default="templates", help="テンプレートストアの場所")
     g.add_argument("--out", default=None, help="出力先（1名ならZIPパス、複数ならフォルダ）")
     g.add_argument("--filing-date", default=None, help="届出年月日 (YYYY-MM-DD)")
+    g.add_argument(
+        "--include-my-number",
+        action="store_true",
+        help="マイナンバー（個人番号）も生成ZIPに含める（デフォルトは含めない）。"
+        "特定個人情報のため、利用者の責任で法令上扱ってよい経路か確認すること"
+        "（docs/privacy.md 参照）",
+    )
     g.add_argument(
         "--vault",
         default=None,

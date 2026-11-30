@@ -75,6 +75,49 @@ NON_PERSONAL_EXAMPLE_FIELDS: tuple[str, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------
+# マイナンバー（個人番号）の扱い: デフォルトOFF / 明示オプトイン
+#
+# 方針（docs/privacy.md「マイナンバーの扱い」参照）:
+#   - 既定では生成経路にマイナンバーを流さない。従業員データに含まれて
+#     いても、生成前に取り除く（strip_my_numbers）。空欄になった欄は
+#     公式アプリへ読み込んだ後に申請画面で利用者が入力する想定。
+#   - 扱う場合は利用者の責任で明示的にオンにする（MCP:
+#     include_my_number=true / CLI: --include-my-number）。
+# ---------------------------------------------------------------------------
+
+MY_NUMBER_WARNING = (
+    "マイナンバー（個人番号）は特定個人情報です。オンにする場合は、"
+    "番号法その他の法令上その手続き・その経路で扱ってよいことを利用者"
+    "自身の責任で確認してください。クラウドAIへ渡すと外部サービスへの"
+    "提供・委託の論点が生じます。推奨はデフォルトOFFのまま、公式アプリ"
+    "へ読み込んだ後に申請画面で入力することです。"
+    "（詳細: docs/privacy.md）"
+)
+
+
+def is_my_number_field(key: str) -> bool:
+    return key == "my_number" or key.endswith("_my_number")
+
+
+def strip_my_numbers(rows: list[dict]) -> tuple[list[dict], list[str]]:
+    """全行からマイナンバー系フィールドの値を取り除く。
+
+    戻り値: (除去後の行, 値が入っていたフィールド名の重複なし一覧)
+    """
+    stripped: list[str] = []
+    out: list[dict] = []
+    for r in rows:
+        row = dict(r)
+        for k in list(row):
+            if is_my_number_field(k) and str(row.get(k) or "").strip():
+                if k not in stripped:
+                    stripped.append(k)
+                row[k] = ""
+        out.append(row)
+    return out, stripped
+
+
 def ensure_ids(rows: list[dict]) -> list[dict]:
     """従業員IDが無い行に連番ID (E0001, E0002, ...) を付ける。"""
     out = []
